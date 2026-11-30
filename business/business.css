@@ -79,3 +79,10 @@ code { overflow-wrap: anywhere; }
   .result, .biz input, .biz textarea, #qr { corner-shape: squircle; }
   .biz input, .biz textarea, #qr { border-radius: 18px; }
 }
+
+/* Sign in with an emailed code (Nov 30). */
+.or { display: flex; align-items: center; gap: 12px; color: var(--ink-soft); font-size: 15px; margin: 14px 0; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.biz input.otp { max-width: 240px; font-size: 28px; font-weight: 700; letter-spacing: 0.3em; font-variant-numeric: tabular-nums; text-align: center; }
+#emailStep .btn, #codeStep .btn { margin-top: 10px; }
+button.link:disabled { color: var(--ink-soft); text-decoration: none; cursor: default; }

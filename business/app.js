@@ -1,4 +1,4 @@
-// Gracio for business: Google sign-in, two-step sign-in (required for business accounts), claim a business,
+// Gracio for business: sign-in with an emailed code (no password) or Google, two-step sign-in (required for business accounts), claim a business,
 // your claims and your businesses. Everything is checked again on the server (submit_business_claim and the
 // other functions); this page only shows what they answer. Uses the public key, like the app.
 (function () {
@@ -33,8 +33,78 @@
     $('who').textContent = '';
     show('account', false);
     setStatus('Claim your business and reply to your reviews.');
+    emailStep();
     show('signedOut');
   }
+
+  // ---------- sign in with an emailed code (Nov 30): no password ----------
+  var sentTo = null, resendTimer = null;
+  var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  function signInProblem(t) { $('signInError').textContent = t || ''; }
+  function emailStep() {
+    sentTo = null; clearInterval(resendTimer);
+    show('codeStep', false); show('emailStep');
+    signInProblem('');
+  }
+  function resendWait() {
+    var left = 60, b = $('resend');
+    clearInterval(resendTimer);
+    b.disabled = true; b.textContent = 'Send again in 1:00';
+    resendTimer = setInterval(function () {
+      left -= 1;
+      if (left <= 0) { clearInterval(resendTimer); b.disabled = false; b.textContent = 'Send a new code'; return; }
+      b.textContent = 'Send again in 0:' + (left < 10 ? '0' : '') + left;
+    }, 1000);
+  }
+  function sendCode(address, button) {
+    address = String(address || '').trim().toLowerCase();
+    if (!EMAIL.test(address)) { signInProblem('Enter your email address, like name@yourbusiness.com.'); return; }
+    signInProblem('');
+    button.disabled = true;
+    sb.auth.signInWithOtp({ email: address, options: { emailRedirectTo: location.origin + '/business/', shouldCreateUser: true } }).then(function (r) {
+      button.disabled = false;
+      if (r.error) {
+        var t = ((r.error.code || '') + ' ' + (r.error.message || '')).toLowerCase();
+        signInProblem(r.error.status === 429 || t.indexOf('rate limit') >= 0 || t.indexOf('security purposes') >= 0
+          ? 'A code was sent a moment ago. Wait a minute, then try again.'
+          : t.indexOf('signups not allowed') >= 0 || t.indexOf('signup_disabled') >= 0 || t.indexOf('email_provider_disabled') >= 0
+          ? 'Email sign-in isn’t open yet. Please use Google for now.'
+          : 'We couldn’t send the code. Check your connection and try again.');
+        return;
+      }
+      sentTo = address;
+      $('sentTo').textContent = address;
+      $('emailCode').value = '';
+      show('emailStep', false); show('codeStep');
+      resendWait();
+      $('emailCode').focus();
+    }, function () { button.disabled = false; signInProblem('We couldn’t send the code. Check your connection and try again.'); });
+  }
+  function checkCode() {
+    var code = $('emailCode').value.replace(/\D/g, '');
+    if (!sentTo) return;
+    if (code.length !== 6) { signInProblem('Enter the 6-digit code from the email.'); return; }
+    signInProblem('');
+    $('checkCode').disabled = true;
+    sb.auth.verifyOtp({ email: sentTo, token: code, type: 'email' }).then(function (r) {
+      $('checkCode').disabled = false;
+      if (r.error || !r.data || !r.data.session) {
+        signInProblem(r.error && r.error.status === 429 ? 'Too many tries. Wait a few minutes, then send a new code.'
+          : 'That code isn’t right or has expired. Check it, or send a new one.');
+        return;
+      }
+      emailStep();
+      $('signInEmail').value = '';
+      signedIn(r.data.session);
+    }, function () { $('checkCode').disabled = false; signInProblem('We couldn’t check the code. Check your connection and try again.'); });
+  }
+  $('sendCode').onclick = function () { sendCode($('signInEmail').value, $('sendCode')); };
+  $('signInEmail').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('sendCode').click(); });
+  $('resend').onclick = function () { if (sentTo) sendCode(sentTo, $('resend')); };
+  $('otherEmail').onclick = emailStep;
+  $('checkCode').onclick = checkCode;
+  $('emailCode').addEventListener('input', function () { if ($('emailCode').value.replace(/\D/g, '').length === 6) checkCode(); });
+  $('emailCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') checkCode(); });
 
   $('google').onclick = function () {
     $('signInError').textContent = '';
