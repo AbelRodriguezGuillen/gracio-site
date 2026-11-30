@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-8otHe4+yMZdLNUlaseobb7uKVNSuw+yoPDzOI2lPB88='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-kEJaZTqI5n8ydtMbtDrzOaRt3oKClQ0KXMHCzE7oZxo='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -1617,7 +1617,7 @@
     const view = $('claimView').value;
     const list = $('claimsList');
     $('claimHelp').textContent = {
-      open: 'Oldest first. Call the phone number on the Gracio listing (not the number the person typed), ask for the person by name, and confirm they own or run the business. Then tick "I called" and approve, or decline with a reason. Approving makes them the owner; a business has one owner at a time.',
+      open: 'Oldest first. Call the phone number on the Gracio listing (not the number the person typed), ask for the person by name, and confirm they own or run the business. If the listing has no number (or an old one), use another proof: a number the business itself publishes, an email from the business\'s own web address, or a business document sent to support. Choose the proof you checked and approve, or decline with a reason. The person is told either way. Approving makes them the owner; a business has one owner at a time.',
       decided: 'The last 100 decided claims, newest first.',
       owners: 'People who manage a business on Gracio. Removing access takes effect right away. Every change is logged as a security alert.',
     }[view];
@@ -1654,7 +1654,8 @@
         </dl>
         ${r.evidence_note ? `<div class="claim-note"><div class="meta">Their note</div><div class="said">${esc(r.evidence_note)}</div></div>` : ''}
         ${!open && (r.decision_code || r.decision_note) ? `<div class="meta">${esc(r.decision_code ? (CLAIM_DECLINE[r.decision_code] || r.decision_code) : '')}${r.decision_code && r.decision_note ? ' · ' : ''}${esc(r.decision_note || '')}</div>` : ''}
-        ${open ? `<label class="check"><input type="checkbox" data-f="called"> I called the number on the listing and confirmed this person</label>
+        ${open ? `<label>How you confirmed this person</label>
+          <select data-f="proof"><option value="">Choose the proof you checked…</option>${Object.entries(CLAIM_PROOF).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
         <label>Note (optional; for the log)</label>
         <input data-f="note" maxlength="280">
         <div class="actions">
@@ -1667,14 +1668,22 @@
     list.querySelectorAll('[data-decline]').forEach((b) => b.onclick = () => decideClaim(b, false));
   }
 
+  // The proof checked before approving a claim (recorded on the claim; Phase 23).
+  const CLAIM_PROOF = {
+    listing_phone: 'I called the number on the Gracio listing',
+    public_phone: 'I called a number the business publishes (its website or sign)',
+    domain_email: 'An email from the business\'s own web address',
+    document: 'A business document (registration, license, tax certificate, utility bill or lease)',
+  };
+
   async function decideClaim(btn, approve) {
     const card = btn.closest('.card');
     const f = (n) => card.querySelector(`[data-f="${n}"]`);
     const note = f('note').value.trim();
     const place = card.querySelector('.title').textContent;
-    const args = { p_claim_id: card.dataset.claim, p_approve: approve, p_called: f('called').checked, p_code: null, p_note: note || null };
+    const args = { p_claim_id: card.dataset.claim, p_approve: approve, p_proof: approve ? f('proof').value : null, p_code: null, p_note: note || null };
     if (approve) {
-      if (!args.p_called) { toast('Call the number on the listing first, then tick the box.'); return; }
+      if (!args.p_proof) { toast('Choose how you confirmed the owner first.'); return; }
       const disputed = card.dataset.disputed === '1';
       if (!confirm(`Make this person the owner of ${place}?${disputed ? '\n\nThis business already has an owner. Approving removes their access.' : ''}\n\nThey can then manage it on gracioapp.com/business.`)) return;
     } else {

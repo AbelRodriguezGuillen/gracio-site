@@ -106,7 +106,7 @@
     var p = null;
     try { p = sessionStorage.getItem('gracio-business-place'); sessionStorage.removeItem('gracio-business-place'); } catch (e) {}
     if (p) {
-      sb.from('places').select('id, name, town, address').eq('id', p).maybeSingle().then(function (r) { if (r.data) pick(r.data); });
+      sb.from('places').select('id, name, town, address, phone').eq('id', p).maybeSingle().then(function (r) { if (r.data) pick(r.data); });
     }
   }
 
@@ -126,6 +126,21 @@
         details.type = 'button';
         details.onclick = function () { openDetails(b); };
         li.appendChild(details);
+        // The daily email about new reviews (on unless switched off).
+        var daily = el('label', 'check');
+        var box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = b.digest_email !== false;
+        box.onchange = function () {
+          box.disabled = true;
+          sb.rpc('set_review_digest', { p_place_id: b.place_id, p_on: box.checked }).then(function (w) {
+            box.disabled = false;
+            if (w.error) { box.checked = !box.checked; alert(w.error.message); }
+          });
+        };
+        daily.appendChild(box);
+        daily.appendChild(document.createTextNode(' Email me when there are new reviews (once a day, at 10 AM)'));
+        li.appendChild(daily);
         list.appendChild(li);
       });
       show('ownedBox', !!(r.data && r.data.length));
@@ -414,15 +429,21 @@
     searchTimer = setTimeout(search, 300);
   });
 
-  function search() {
+  var searchPage = 0;
+  $('moreResults').onclick = function () { searchPage += 1; search(true); };
+
+  function search(more) {
     var text = $('search').value.trim();
     var list = $('results');
-    if (text.length < 2) { list.textContent = ''; return; }
+    if (more !== true) searchPage = 0;
+    if (text.length < 2) { list.textContent = ''; show('moreResults', false); return; }
     var seq = ++searchSeq;
-    sb.rpc('search_places', { search: text, only_categories: null, near_lat: HOME.lat, near_lng: HOME.lng, within_miles: null, page_size: 8, page_number: 0 })
+    sb.rpc('search_places', { search: text, only_categories: null, near_lat: HOME.lat, near_lng: HOME.lng, within_miles: null, page_size: 8, page_number: searchPage })
       .then(function (r) {
         if (seq !== searchSeq) return; // an older search answered late
-        list.textContent = '';
+        if (searchPage === 0) list.textContent = '';
+        show('moreResults', !r.error && !!r.data && r.data.length === 8);
+        if (searchPage > 0 && (r.error || !r.data || !r.data.length)) return;
         if (r.error) { list.appendChild(el('li', 'small', 'Search isn’t working right now. Try again in a minute.')); return; }
         if (!r.data || !r.data.length) { list.appendChild(el('li', 'small', 'No businesses match that name.')); return; }
         r.data.forEach(function (p) {
@@ -443,6 +464,10 @@
     requestId = (crypto.randomUUID ? crypto.randomUUID() : null);
     $('pickedName').textContent = p.name;
     $('pickedWhere').textContent = [p.address, p.town].filter(Boolean).join(', ');
+    // A listing with no phone number can't be called: say so, and what we'll ask for instead.
+    $('proofNote').textContent = p.phone === ''
+      ? 'This listing has no phone number, so we can’t call it. After you send the claim, we’ll email you to ask for one of the proofs below.'
+      : 'We’ll call the phone number on the business’s Gracio listing to confirm.';
     $('formError').textContent = '';
     show('find', false);
     show('form');
@@ -481,7 +506,7 @@
       picked = null;
       show('form', false);
       show('find');
-      setStatus('Claim sent. We’ll call the number on the listing to confirm.');
+      setStatus('Claim sent. We’ll confirm it and email you when it’s decided.');
       loadMine();
       window.scrollTo(0, 0);
     });

@@ -45,7 +45,7 @@
 <section id="twoStep" hidden>
   <h2>Two-step sign-in</h2>
   <div id="enroll" hidden>
-    <p>Business accounts need an authenticator app, like Google Authenticator or 1Password. Scan this code with it, or type in the key below, then enter the 6-digit code it shows.</p>
+    <p>Business accounts need an authenticator app, like Google Authenticator or 1Password. It keeps anyone else from taking over your business, and takes about two minutes, once. Scan this code with it, or type in the key below, then enter the 6-digit code it shows.</p>
     <img id="qr" alt="Code to scan with your authenticator app" width="180" height="180">
     <p class="small">Key: <code id="secret"></code></p>
   </div>
@@ -107,8 +107,10 @@
   <div id="find">
     <label for="search">Business name</label>
     <input id="search" type="search" autocomplete="off" placeholder="For example, Nonna Rosa">
+    <p class="small">Many with the same name? Add the town or street, like “dunkin newark” or “dunkin broad st”.</p>
     <ul id="results" class="list results" aria-live="polite"></ul>
-    <p class="small">Can't find it? Add it in the Gracio app first (Explore → Add a business).</p>
+    <button id="moreResults" class="link" type="button" hidden>Show more</button>
+    <p class="small">Can't find it? Add it in the Gracio app first (More → Add a business), then come back.</p>
   </div>
 
   <div id="form" hidden>
@@ -130,7 +132,8 @@
     <label for="note">Anything that helps us confirm it's you (optional)</label>
     <textarea id="note" rows="3" maxlength="1000"></textarea>
     <label class="check"><input id="confirm" type="checkbox"> I own this business or am authorized to represent it.</label>
-    <p class="small">We'll call the phone number on the business's Gracio listing to confirm. Claiming is free, and businesses can't pay to change their score.</p>
+    <p id="proofNote" class="small">We'll call the phone number on the business's Gracio listing to confirm.</p>
+    <p class="small">If we can't reach you there, we'll ask for one of these instead: a call to a number your business publishes (its website or sign), an email from your business's own web address, or a business document that shows its name and address (a registration, license, sales tax certificate, utility bill or lease). We'll email you when your claim is decided. Claiming is free, and businesses can't pay to change their score.</p>
     <button id="send" class="btn primary" type="button">Send claim</button>
     <p id="formError" class="error" role="alert"></p>
   </div>
