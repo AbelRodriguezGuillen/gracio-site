@@ -60,6 +60,10 @@
   button.btn:disabled { opacity: .5; cursor: default; }
   .actions { margin-top: var(--space-tight); display: flex; gap: var(--space-tight); flex-wrap: wrap; }
   select, input { font: inherit; padding: var(--space-tight) var(--space-snug); border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  /* A dropdown is as wide as its longest choice: on a phone the proof list pushed past the card and the whole page slid sideways (Abel, Dec 2). */
+  select, input, textarea { max-width: 100%; box-sizing: border-box; }
+  .card > select { width: 100%; }
+  .actions > select { min-width: 0; flex: 1 1 12rem; }
   label { display: block; font-weight: 600; margin: var(--space-snug) 0 var(--space-half); }
   input { width: 100%; }
   /* iPhone Safari gives date and time fields a fixed native width that ignores width: 100%. */
