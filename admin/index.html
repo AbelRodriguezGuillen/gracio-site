@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-kEJaZTqI5n8ydtMbtDrzOaRt3oKClQ0KXMHCzE7oZxo='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-xkpnLD2lkF41o+VXsNH6/8LtweJiYoZzi/bG40mN/ds='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -74,6 +74,14 @@
   .reply-review .said, .claim-note .said { white-space: pre-wrap; }
   .reply-body { margin: var(--space-tight) 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-body); line-height: var(--lh-body); }
   .edit-diff .was { color: var(--muted); text-decoration: line-through; }
+  .hours-pair { display: flex; flex-wrap: wrap; gap: var(--space-base) var(--space-loose); }
+  .hours-pair .was { text-decoration: none; }
+  .hours-pair .was table { text-decoration: line-through; }
+  .hours-head { font-weight: 700; text-decoration: none; margin-bottom: var(--space-half); }
+  .hours-table { border-collapse: collapse; }
+  .hours-table th { text-align: left; font-weight: 600; padding: 0 var(--space-base) var(--space-half) 0; white-space: nowrap; }
+  .hours-table td { padding: 0 0 var(--space-half); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .hours-note { margin-top: var(--space-half); }
   .edit-diff .now { font-weight: 600; }
   .claim-call { margin: var(--space-tight) 0; padding: var(--space-snug) var(--space-snug); border-radius: 10px; background: var(--bg); }
   .claim-call a.title { display: inline-block; margin-top: 2px; color: var(--ink); }
@@ -1445,10 +1453,24 @@
     } catch {}
   }
 
+  // Times as people say them: "10 AM", "9:30 PM" (Abel, Dec 1; they were shown as 10:00 and 21:30).
+  function clock12(t) {
+    const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''));
+    if (!m) return String(t || '');
+    const h = Number(m[1]) % 24, min = m[2];
+    return `${h % 12 === 0 ? 12 : h % 12}${min === '00' ? '' : ':' + min} ${h < 12 ? 'AM' : 'PM'}`;
+  }
+  const DAY_LONG = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+  const dayHours = (h, d) => (h[d] || []).length ? h[d].map((r) => `${clock12(r.open)} – ${clock12(r.close)}`).join(', ') : 'Closed';
   function hoursText(h) {
     if (!h) return '(none)';
-    const days = Object.keys(DAY_SHORT).map((d) => `${DAY_SHORT[d]} ${(h[d] || []).length ? h[d].map((r) => `${r.open}–${r.close}`).join(', ') : 'closed'}`);
+    const days = Object.keys(DAY_SHORT).map((d) => `${DAY_SHORT[d]} ${dayHours(h, d)}`);
     return days.join(' · ') + (h.note ? ` · Note: ${h.note}` : '');
+  }
+  // Hours as a small table, one day to a line (Abel, Dec 1: the single paragraph was hard to read).
+  function hoursTable(h) {
+    if (!h) return '(none)';
+    return `<table class="hours-table">${Object.keys(DAY_LONG).map((d) => `<tr><th scope="row">${DAY_LONG[d]}</th><td>${esc(dayHours(h, d))}</td></tr>`).join('')}</table>${h.note ? `<div class="hours-note">Note: ${esc(h.note)}</div>` : ''}`;
   }
   const fieldText = (k, v) => k === 'hours' ? hoursText(v) : (v === null || v === undefined || v === '' ? '(none)' : String(v));
 
@@ -1473,7 +1495,7 @@
           </div>
           <div class="meta">${esc(r.address || '')} · from ${esc(r.owner_name || (r.source === 'member' ? 'a member' : 'the owner'))} · ${esc(r.owner_email || 'no email')} · sent ${when(r.submitted_at)}${r.decided_at ? ' · decided ' + when(r.decided_at) : ''}</div>
           <dl class="claim-facts edit-diff">
-            ${Object.keys(r.changes || {}).map((k) => `<dt>${esc(EDIT_FIELDS[k] || k)}</dt><dd><div class="was">Was: ${esc(fieldText(k, (r.previous || {})[k]))}</div><div class="now">New: ${esc(fieldText(k, r.changes[k]))}</div>${k === 'website' && r.changes[k] && /^https?:\/\//i.test(r.changes[k]) ? `<a href="${esc(r.changes[k])}" target="_blank" rel="noopener noreferrer nofollow">Open the website</a>` : ''}</dd>`).join('')}
+            ${Object.keys(r.changes || {}).map((k) => `<dt>${esc(EDIT_FIELDS[k] || k)}</dt><dd>${k === 'hours' ? `<div class="hours-pair"><div class="was"><div class="hours-head">Was</div>${hoursTable((r.previous || {})[k])}</div><div class="now"><div class="hours-head">New</div>${hoursTable(r.changes[k])}</div></div>` : `<div class="was">Was: ${esc(fieldText(k, (r.previous || {})[k]))}</div><div class="now">New: ${esc(fieldText(k, r.changes[k]))}</div>`}${k === 'website' && r.changes[k] && /^https?:\/\//i.test(r.changes[k]) ? `<a href="${esc(r.changes[k])}" target="_blank" rel="noopener noreferrer nofollow">Open the website</a>` : ''}</dd>`).join('')}
           </dl>
           ${r.ai_check && Object.keys(r.ai_check).length ? `<div class="row">${replyCheck(r.ai_check)}</div>` : ''}
           ${!open && (r.decision_code || r.decision_note) ? `<div class="meta">${esc(r.decision_code ? (EDIT_DECLINE[r.decision_code] || r.decision_code) : '')}${r.decision_code && r.decision_note ? ' · ' : ''}${esc(r.decision_note || '')}</div>` : ''}
