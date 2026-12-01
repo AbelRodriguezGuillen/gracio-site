@@ -260,8 +260,16 @@
         if (c.status === 'declined' && DECLINED[c.decision_code]) li.appendChild(el('p', 'small', DECLINED[c.decision_code] + ' Questions? Email support@gracioapp.com.'));
         if (c.status === 'pending') {
           // Who calls whom (Abel, Dec 2: "Waiting for our call" did not say).
-          li.appendChild(el('p', 'small claim-next', 'We’ll call the business on the phone number shown on its Gracio listing and ask for you by name, usually within a few business days. There is nothing you need to do.'));
-          li.appendChild(el('p', 'small claim-next', 'Wrong or old number on the listing? Email support@gracioapp.com with another way to confirm.'));
+          if (c.listing_phone) {
+            li.appendChild(el('p', 'small claim-next', 'We’ll call the business at ' + c.listing_phone + ', the number on its Gracio listing, and ask for you by name, usually within a few business days. There is nothing you need to do.'));
+            li.appendChild(el('p', 'small claim-next', 'Wrong or old number? Email support@gracioapp.com with another way to confirm.'));
+          } else if (c.listing_phone === null) {
+            // The listing has no number to call.
+            li.appendChild(el('p', 'small claim-next', 'This business has no phone number on its Gracio listing, so we can’t confirm by calling. Email support@gracioapp.com with another way to confirm you run it.'));
+          } else {
+            li.appendChild(el('p', 'small claim-next', 'We’ll call the business on the phone number shown on its Gracio listing and ask for you by name, usually within a few business days. There is nothing you need to do.'));
+            li.appendChild(el('p', 'small claim-next', 'Wrong or old number on the listing? Email support@gracioapp.com with another way to confirm.'));
+          }
           var b = el('button', 'link', 'Take back');
           b.type = 'button';
           b.onclick = function () {
