@@ -107,6 +107,10 @@ _biz = ROOT / 'business/index.html'
 _html = _biz.read_text()
 _new = re.sub(r'href="/assets/site\.css(\?v=\w+)?"', f'href="/assets/site.css?v={CSS_VERSION}"', _html)
 _new = re.sub(r'href="/business/business\.css(\?v=\w+)?"', f'href="/business/business.css?v={BIZ_CSS_VERSION}"', _new)
+# And its script (Dec 2): the page and the script changed together, and an old copy of one with a new copy of the
+# other would break the sign-in code step.
+_BIZ_JS_VERSION = hashlib.sha1((ROOT / 'business/app.js').read_bytes()).hexdigest()[:8]
+_new = re.sub(r'src="/business/app\.js(\?v=\w+)?"', f'src="/business/app.js?v={_BIZ_JS_VERSION}"', _new)
 # Its header is the shared one (Nov 23: the phone Menu), with For business marked as the current page.
 _new = re.sub(r'<header class="top">.*?</header>\n(?:<script>document\.querySelectorAll\(\'\.nav-menu[^\n]*</script>\n|<script src="/assets/menu\.js[^\n]*</script>\n)*', lambda _m: top('/business/'), _new, count=1, flags=re.S)
 if _new != _html:

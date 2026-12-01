@@ -6,7 +6,7 @@
   var URL_ = 'https://afjoucvqxxtwfpbpweph.supabase.co';
   var KEY = 'sb_publishable_77n-uOCZ_p2ZI6JreiJylQ_1Mk4igKn';
   var HOME = { lat: 40.9276, lng: -73.9976 }; // Bergenfield, NJ: search starts here
-  var STATUS = { pending: 'Waiting for our call', approved: 'Approved', declined: 'Not approved', withdrawn: 'Taken back' };
+  var STATUS = { pending: 'Being checked', approved: 'Approved', declined: 'Not approved', withdrawn: 'Taken back' };
   var DECLINED = { not_verified: 'We couldn’t confirm it by phone.', not_owner: 'We couldn’t confirm you own or run it.', duplicate: 'It was already claimed or sent twice.', other: '' };
   var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -38,13 +38,39 @@
   }
 
   // ---------- sign in with an emailed code (Nov 30): no password ----------
-  var sentTo = null, resendTimer = null;
+  var sentTo = null, resendTimer = null, sentAt = 0, clockTimer = null;
+  var CODE_LASTS = 15 * 60 * 1000; // the same 15 minutes the email says
   var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-  function signInProblem(t) { $('signInError').textContent = t || ''; }
+  // A problem shows next to what it is about (Dec 2: it used to sit at the very bottom of the page, where
+  // Abel never saw it): under the code box while the code step shows, otherwise under the email button.
+  function signInProblem(t) {
+    var onCode = !$('codeStep').hidden;
+    $('codeError').textContent = onCode ? t || '' : '';
+    $('signInError').textContent = onCode ? '' : t || '';
+    $('emailCode').classList.toggle('bad', onCode && !!t);
+  }
   function emailStep() {
-    sentTo = null; clearInterval(resendTimer);
+    sentTo = null; clearInterval(resendTimer); clearInterval(clockTimer);
     show('codeStep', false); show('emailStep');
     signInProblem('');
+  }
+  // The code's clock: counts down from 15:00; at 0:00 the box gives way to "That code has expired".
+  function expired() {
+    clearInterval(clockTimer);
+    $('expiredTo').textContent = sentTo || '';
+    show('codeLive', false); show('codeExpired');
+  }
+  function clock() {
+    var left = Math.max(0, Math.ceil((sentAt + CODE_LASTS - Date.now()) / 1000));
+    $('codeLeft').textContent = Math.floor(left / 60) + ':' + (left % 60 < 10 ? '0' : '') + (left % 60);
+    if (left <= 0) expired();
+  }
+  function startClock() {
+    sentAt = Date.now();
+    clearInterval(clockTimer);
+    show('codeExpired', false); show('codeLive');
+    clock();
+    clockTimer = setInterval(clock, 1000);
   }
   function resendWait() {
     var left = 60, b = $('resend');
@@ -76,6 +102,8 @@
       $('sentTo').textContent = address;
       $('emailCode').value = '';
       show('emailStep', false); show('codeStep');
+      signInProblem('');
+      startClock();
       resendWait();
       $('emailCode').focus();
     }, function () { button.disabled = false; signInProblem('We couldn’t send the code. Check your connection and try again.'); });
@@ -89,8 +117,11 @@
     sb.auth.verifyOtp({ email: sentTo, token: code, type: 'email' }).then(function (r) {
       $('checkCode').disabled = false;
       if (r.error || !r.data || !r.data.session) {
-        signInProblem(r.error && r.error.status === 429 ? 'Too many tries. Wait a few minutes, then send a new code.'
-          : 'That code isn’t right or has expired. Check it, or send a new one.');
+        if (r.error && r.error.status === 429) { signInProblem('Too many tries. Wait a few minutes, then send a new code.'); return; }
+        // Too old, or just wrong? This page knows when it asked for the code.
+        if (Date.now() - sentAt >= CODE_LASTS) { expired(); return; }
+        signInProblem('That code doesn’t match. Check the newest email from Gracio and try again.');
+        $('emailCode').select();
         return;
       }
       emailStep();
@@ -101,6 +132,7 @@
   $('sendCode').onclick = function () { sendCode($('signInEmail').value, $('sendCode')); };
   $('signInEmail').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('sendCode').click(); });
   $('resend').onclick = function () { if (sentTo) sendCode(sentTo, $('resend')); };
+  $('resendExpired').onclick = function () { if (sentTo) sendCode(sentTo, $('resendExpired')); };
   $('otherEmail').onclick = emailStep;
   $('checkCode').onclick = checkCode;
   $('emailCode').addEventListener('input', function () { if ($('emailCode').value.replace(/\D/g, '').length === 6) checkCode(); });
@@ -227,6 +259,9 @@
         li.appendChild(st);
         if (c.status === 'declined' && DECLINED[c.decision_code]) li.appendChild(el('p', 'small', DECLINED[c.decision_code] + ' Questions? Email support@gracioapp.com.'));
         if (c.status === 'pending') {
+          // Who calls whom (Abel, Dec 2: "Waiting for our call" did not say).
+          li.appendChild(el('p', 'small claim-next', 'We’ll call the business on the phone number shown on its Gracio listing and ask for you by name, usually within a few business days. There is nothing you need to do.'));
+          li.appendChild(el('p', 'small claim-next', 'Wrong or old number on the listing? Email support@gracioapp.com with another way to confirm.'));
           var b = el('button', 'link', 'Take back');
           b.type = 'button';
           b.onclick = function () {

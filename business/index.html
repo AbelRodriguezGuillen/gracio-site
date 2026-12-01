@@ -12,9 +12,9 @@
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/assets/site.css?v=0687b65a">
-<link rel="stylesheet" href="/business/business.css?v=6e9808c7">
+<link rel="stylesheet" href="/business/business.css?v=e3e7e47c">
 <script src="/admin/vendor/supabase-js-2.118.0.js" defer></script>
-<script src="/business/app.js" defer></script>
+<script src="/business/app.js?v=0a99343b" defer></script>
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -39,21 +39,30 @@
     <label for="signInEmail">Work email</label>
     <input id="signInEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@yourbusiness.com">
     <button id="sendCode" class="btn primary" type="button">Email me a code</button>
+    <p id="signInError" class="error" role="alert"></p>
     <p class="small">We'll email a 6-digit code. No password needed.</p>
     <p class="or"><span>or</span></p>
     <button id="google" class="btn" type="button">Continue with Google</button>
   </div>
   <div id="codeStep" hidden>
     <h2>Check your email</h2>
-    <p>We sent a 6-digit code to <strong id="sentTo"></strong>. It works for 15 minutes. You can also tap the link in the email.</p>
-    <label for="emailCode">Code</label>
-    <input id="emailCode" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
-    <button id="checkCode" class="btn primary" type="button">Continue</button>
+    <p>We sent a 6-digit code to <strong id="sentTo"></strong>. Type it here.</p>
+    <div id="codeLive">
+      <p class="notice">This code works for <strong id="codeLeft">15:00</strong> more.</p>
+      <label for="emailCode">Code</label>
+      <input id="emailCode" class="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-describedby="codeError">
+      <button id="checkCode" class="btn primary" type="button">Continue</button>
+      <p id="codeError" class="error" role="alert"></p>
+    </div>
+    <div id="codeExpired" class="notice bad" role="alert" hidden>
+      <strong>That code has expired</strong>
+      <p>Codes last 15 minutes. We can send a new one to <strong id="expiredTo"></strong>.</p>
+      <button id="resendExpired" class="btn primary" type="button">Send a new code</button>
+    </div>
     <p class="small">Didn't get it? Check your spam folder. <button id="resend" class="link" type="button">Send a new code</button> · <button id="otherEmail" class="link" type="button">Use a different email</button></p>
   </div>
   <p class="small">After you sign in, a one-time setup of an authenticator app (two-step sign-in) keeps anyone else from taking over your business.</p>
   <p class="small">By continuing you agree to the <a href="/terms.html">Terms of use</a> and the <a href="/privacy.html">Privacy policy</a>.</p>
-  <p id="signInError" class="error" role="alert"></p>
 </section>
 
 <!-- Two-step sign-in -->

@@ -22,6 +22,15 @@ button.link {
 }
 .small { color: var(--ink-soft); font-size: var(--text-meta); line-height: var(--lh-meta); }
 .error { color: #B3261E; font-weight: 600; min-height: 1em; }
+/* The sign-in code (Dec 2): how long it still works, and a clear notice when it no longer does. */
+.notice { background: var(--plum-soft); border-radius: 12px; padding: var(--space-snug) var(--space-base); }
+.notice.bad { background: #F9DEDC; display: grid; gap: var(--space-tight); justify-items: start; }
+.notice.bad > strong { color: #B3261E; }
+.notice.bad p { margin: 0; }
+.notice[hidden] { display: none; }
+#codeLeft { font-variant-numeric: tabular-nums; }
+input.otp.bad { border-color: #B3261E; border-width: 2px; }
+.claim-next { margin: var(--space-half) 0 0; }
 .list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-tight); }
 .list .card { display: flex; flex-wrap: wrap; gap: var(--space-half) var(--space-tight); align-items: center; }
 .list .card strong { flex: 1 1 100%; }
