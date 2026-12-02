@@ -291,7 +291,7 @@
   // ---------- business details ----------
   var DAYS = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']];
   var EDIT_DECLINED = { wrong_info: 'It didn’t look right to us.', not_allowed: 'It isn’t allowed on Gracio.', promotion: 'It was advertising.', other: '' };
-  var FIELD_NAMES = { phone: 'Phone', website: 'Website', about: 'Description', hours: 'Hours' };
+  var FIELD_NAMES = { phone: 'Phone', website: 'Website', about: 'Description', hours: 'Hours', picture: 'Business picture' };
   var detailsPlace = null, detailsReq = null;
 
   // One row per day: Open / Closed, then from and to.
@@ -378,15 +378,100 @@
     else tile.textContent = kind === 'letter_ivory' ? Array.from(initials(name))[0] : initials(name);
     return tile;
   }
+  // The owner's own picture (Dec 2): chosen on this device, cut to a square and made small here, uploaded, then
+  // sent to Gracio for approval through the same "changes" approval as the other details. Nothing shows until
+  // it is approved.
+  var PICTURE_BUCKET = 'business-pictures', PICTURE_SIZE = 512;
+  var pictureState = { approved: null, pending: null, known: false, detailsKnown: false };
+  function newId() { return crypto.randomUUID ? crypto.randomUUID() : ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, function (c) { return (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16); }); }
+  // Old files (replaced, declined or taken back) are removed once we know which one shows and which one waits.
+  function tidyPictures(forPlace) {
+    if (!pictureState.known || !pictureState.detailsKnown || detailsPlace !== forPlace) return;
+    var keep = [pictureState.approved, pictureState.pending].filter(Boolean);
+    sb.storage.from(PICTURE_BUCKET).list(forPlace.place_id, { limit: 100 }).then(function (r) {
+      var old = (r.data || []).map(function (f) { return forPlace.place_id + '/' + f.name; }).filter(function (n) { return keep.indexOf(n) < 0; });
+      if (old.length) sb.storage.from(PICTURE_BUCKET).remove(old);
+    });
+  }
+  // The middle square of the chosen picture, 512 by 512, as a JPEG.
+  function squareJpeg(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('That file couldn’t be read.')); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error('That file isn’t a picture we can use. Try a JPEG or PNG.')); };
+        img.onload = function () {
+          var side = Math.min(img.naturalWidth, img.naturalHeight);
+          if (side < 128) { reject(new Error('That picture is too small. Choose one at least 128 pixels wide and tall.')); return; }
+          var c = document.createElement('canvas');
+          c.width = c.height = PICTURE_SIZE;
+          var g = c.getContext('2d');
+          g.fillStyle = '#fff';
+          g.fillRect(0, 0, PICTURE_SIZE, PICTURE_SIZE);
+          g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, PICTURE_SIZE, PICTURE_SIZE);
+          c.toBlob(function (blob) { blob ? resolve(blob) : reject(new Error('That picture couldn’t be prepared.')); }, 'image/jpeg', 0.86);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  $('picUpload').onclick = function () { $('picFile').value = ''; $('picFile').click(); };
+  $('picFile').onchange = function () {
+    var file = $('picFile').files && $('picFile').files[0];
+    if (!file) return;
+    var forPlace = detailsPlace, state = $('picState'), btn = $('picUpload');
+    if (file.size > 20 * 1024 * 1024) { state.textContent = 'That file is too big. Choose a picture under 20 MB.'; return; }
+    btn.disabled = true;
+    state.textContent = 'Preparing your picture…';
+    var path = forPlace.place_id + '/' + newId() + '.jpg';
+    squareJpeg(file).then(function (blob) {
+      state.textContent = 'Uploading…';
+      return sb.storage.from(PICTURE_BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false }).then(function (u) {
+        if (u.error) throw new Error('The picture couldn’t be uploaded. Please try again.');
+        return sb.rpc('submit_place_edit', { p_place_id: forPlace.place_id, p_changes: { picture: path }, p_request_id: newId() }).then(function (r) {
+          if (r.error) { sb.storage.from(PICTURE_BUCKET).remove([path]); throw new Error(r.error.message); }
+        });
+      });
+    }).then(function () {
+      btn.disabled = false;
+      if (detailsPlace !== forPlace) return;
+      state.textContent = 'Sent. We check every picture before it shows, usually within a day. Your current picture stays until then.';
+      loadDetails();
+    }, function (e) {
+      btn.disabled = false;
+      state.textContent = e && e.message ? e.message : 'Something went wrong. Please try again.';
+    });
+  };
+
   function loadPicture() {
     var forPlace = detailsPlace, box = $('picChoices'), state = $('picState');
     box.textContent = '';
     state.textContent = '';
+    pictureState = { approved: null, pending: null, known: false, detailsKnown: false };
     sb.rpc('place_pictures', { p_place_ids: [forPlace.place_id] }).then(function (r) {
       if (detailsPlace !== forPlace) return;
       if (r.error) { state.textContent = r.error.message; return; }
       var row = (r.data || [])[0] || {};
       var current = row.picture || 'initials_plum';
+      pictureState.approved = row.picture === 'own' ? row.path : null;
+      pictureState.known = true;
+      tidyPictures(forPlace);
+      // The owner's own approved picture, shown as the chosen one. It is replaced by tapping a ready-made one.
+      if (row.picture === 'own' && row.path) {
+        var mine = el('span', 'pic-choice own');
+        mine.setAttribute('role', 'radio');
+        mine.setAttribute('aria-checked', 'true');
+        var frame = el('span', 'bp own');
+        var img = document.createElement('img');
+        img.alt = '';
+        frame.appendChild(img);
+        mine.appendChild(frame);
+        mine.appendChild(el('span', '', 'Your picture'));
+        box.appendChild(mine);
+        sb.storage.from(PICTURE_BUCKET).createSignedUrl(row.path, 3600).then(function (u) { if (u.data && u.data.signedUrl) img.src = u.data.signedUrl; });
+      }
       PICTURES.forEach(function (p) {
         var b = el('button', 'pic-choice');
         b.type = 'button';
@@ -403,6 +488,10 @@
           sb.rpc('set_business_picture', { p_place_id: forPlace.place_id, p_picture: p[0] }).then(function (w) {
             all.forEach(function (x) { x.disabled = false; });
             if (w.error) { state.textContent = w.error.message; return; }
+            pictureState.approved = null;
+            var own = box.querySelector('.pic-choice.own');
+            if (own) own.remove();
+            tidyPictures(forPlace);
             all.forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });
             state.textContent = 'Saved. People see it the next time they open the Gracio app.';
           });
@@ -418,6 +507,12 @@
       if (detailsPlace !== forPlace) return;
       if (r.error) { $('dError').textContent = r.error.message; return; }
       var d = (r.data || [])[0] || {};
+      pictureState.pending = (d.pending_changes && d.pending_changes.picture) || null;
+      pictureState.detailsKnown = true;
+      tidyPictures(forPlace);
+      // One change at a time waits for approval (the same rule as the details below).
+      $('picUpload').disabled = !!d.pending_id;
+      show('picWait', !!d.pending_id);
       $('dPhone').value = d.phone || '';
       $('dWebsite').value = d.website || '';
       $('dAbout').value = d.about || '';

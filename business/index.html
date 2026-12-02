@@ -12,10 +12,10 @@
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/assets/site.css?v=be5c3dc6">
-<link rel="stylesheet" href="/business/business.css?v=d183b17e">
+<link rel="stylesheet" href="/business/business.css?v=8108a259">
 <script src="/admin/vendor/supabase-js-2.118.0.js" defer></script>
 <script src="/business/icons.js?v=399c1d0b" defer></script>
-<script src="/business/app.js?v=75dcf12d" defer></script>
+<script src="/business/app.js?v=33044e6c" defer></script>
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -95,8 +95,14 @@
     <p class="small">Keep your phone number, website, description and hours up to date. Changes show on your business's page in the Gracio app once we approve them, usually within a day. To change the name or address, email <a href="mailto:support@gracioapp.com">support@gracioapp.com</a>.</p>
     <section id="picBox" class="pic-box" aria-labelledby="picTitle">
       <h3 id="picTitle">Business picture</h3>
-      <p class="small">Shown beside your replies and your business's name in the Gracio app. Choose one: it changes right away.</p>
+      <p class="small">Shown beside your replies and your business's name in the Gracio app. Choose a ready-made one (it changes right away), or upload your own.</p>
       <div id="picChoices" class="pic-choices" role="radiogroup" aria-labelledby="picTitle"></div>
+      <div class="pic-own">
+        <button id="picUpload" class="btn" type="button">Upload your own picture</button>
+        <input id="picFile" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/*" hidden>
+        <p class="small">A logo or a photo of your business, square works best. No phone numbers, prices or offers in it. We check every picture before it shows, usually within a day.</p>
+        <p id="picWait" class="small" hidden>You have a change waiting for approval. You can upload a picture once it is decided, or take the change back below.</p>
+      </div>
       <p id="picState" class="small" role="status" aria-live="polite"></p>
     </section>
     <div id="detailsState" class="reply-state" hidden></div>

@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-xkpnLD2lkF41o+VXsNH6/8LtweJiYoZzi/bG40mN/ds='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-aMQjaUMMHEjyHGBCq0SPIsfQFdSNtmYRE25KJPDNJvE='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -1266,7 +1266,19 @@
 
   // ---------- business details suggested by owners (admins) ----------
   const EDIT_DECLINE = { wrong_info: 'Doesn\'t look right', not_allowed: 'Not allowed on Gracio', promotion: 'Advertising or promotion', other: 'Other (write a note)' };
-  const EDIT_FIELDS = { phone: 'Phone', website: 'Website', about: 'Description', hours: 'Hours' };
+  const EDIT_FIELDS = { phone: 'Phone', website: 'Website', about: 'Description', hours: 'Hours', picture: 'Business picture' };
+  // A business's own picture, sent by its owner for approval (Dec 2). The file is in the private business-pictures
+  // bucket; it shows here through a short-lived link. "Was" names what the business shows now.
+  const BIZ_PICTURE_WAS = { initials_teal: 'Initials on teal', letter_ivory: 'Letter on ivory', category: 'Its category symbol', shopfront: 'A shop front' };
+  const bizPictureWas = (v) => !v ? 'Its initials on plum (the starting picture)' : BIZ_PICTURE_WAS[v] || 'Another uploaded picture';
+  const bizPictureDiff = (r) => `<div class="was">Was: ${esc(bizPictureWas((r.previous || {}).picture))}</div><div class="now">New:</div><img data-bizpic="${esc(r.changes.picture)}" alt="The picture ${esc(r.place_name)} sent" style="width:128px;height:128px;border-radius:32px;object-fit:cover;background:var(--line);display:block;margin-top:6px"><div class="meta">Shown in the app as a rounded square beside the business's replies and name. Decline a picture with a phone number, prices, an offer, someone else's logo, or anything not suitable.</div>`;
+  const loadBizPictures = async (root) => {
+    const imgs = [...root.querySelectorAll('img[data-bizpic]')];
+    if (!imgs.length) return;
+    const { data } = await sb.storage.from('business-pictures').createSignedUrls(imgs.map((i) => i.dataset.bizpic), 300).catch(() => ({ data: [] }));
+    const links = Object.fromEntries((data || []).filter((d) => d.signedUrl).map((d) => [d.path, d.signedUrl]));
+    imgs.forEach((i) => { if (links[i.dataset.bizpic]) i.src = links[i.dataset.bizpic]; else i.replaceWith(Object.assign(document.createElement('div'), { className: 'meta', textContent: 'The picture file is missing (the owner may have taken it back).' })); });
+  };
   // ---------- profile pictures (admins only) ----------
   const PICTURE_REASONS = { not_appropriate: 'Not appropriate', text_or_contact: 'Text, contact details or ads', impersonation: 'Someone else, or a business or brand', unclear: 'Can\'t be made out', other: 'Other (write a note)' };
   const pictureLinks = async (paths) => {
@@ -1499,7 +1511,7 @@
           </div>
           <div class="meta">${esc(r.address || '')} · from ${esc(r.owner_name || (r.source === 'member' ? 'a member' : 'the owner'))} · ${esc(r.owner_email || 'no email')} · sent ${when(r.submitted_at)}${r.decided_at ? ' · decided ' + when(r.decided_at) : ''}</div>
           <dl class="claim-facts edit-diff">
-            ${Object.keys(r.changes || {}).map((k) => `<dt>${esc(EDIT_FIELDS[k] || k)}</dt><dd>${k === 'hours' ? `<div class="hours-pair"><div class="was"><div class="hours-head">Was</div>${hoursTable((r.previous || {})[k])}</div><div class="now"><div class="hours-head">New</div>${hoursTable(r.changes[k])}</div></div>` : `<div class="was">Was: ${esc(fieldText(k, (r.previous || {})[k]))}</div><div class="now">New: ${esc(fieldText(k, r.changes[k]))}</div>`}${k === 'website' && r.changes[k] && /^https?:\/\//i.test(r.changes[k]) ? `<a href="${esc(r.changes[k])}" target="_blank" rel="noopener noreferrer nofollow">Open the website</a>` : ''}</dd>`).join('')}
+            ${Object.keys(r.changes || {}).map((k) => `<dt>${esc(EDIT_FIELDS[k] || k)}</dt><dd>${k === 'picture' ? bizPictureDiff(r) : k === 'hours' ? `<div class="hours-pair"><div class="was"><div class="hours-head">Was</div>${hoursTable((r.previous || {})[k])}</div><div class="now"><div class="hours-head">New</div>${hoursTable(r.changes[k])}</div></div>` : `<div class="was">Was: ${esc(fieldText(k, (r.previous || {})[k]))}</div><div class="now">New: ${esc(fieldText(k, r.changes[k]))}</div>`}${k === 'website' && r.changes[k] && /^https?:\/\//i.test(r.changes[k]) ? `<a href="${esc(r.changes[k])}" target="_blank" rel="noopener noreferrer nofollow">Open the website</a>` : ''}</dd>`).join('')}
           </dl>
           ${r.ai_check && Object.keys(r.ai_check).length ? `<div class="row">${replyCheck(r.ai_check)}</div>` : ''}
           ${!open && (r.decision_code || r.decision_note) ? `<div class="meta">${esc(r.decision_code ? (EDIT_DECLINE[r.decision_code] || r.decision_code) : '')}${r.decision_code && r.decision_note ? ' · ' : ''}${esc(r.decision_note || '')}</div>` : ''}
@@ -1512,6 +1524,7 @@
             <button class="btn danger" data-decline>Decline</button>
           </div>` : ''}
         </div>`).join('');
+      loadBizPictures(list);
       list.querySelectorAll('[data-approve]').forEach((b) => b.onclick = () => decideEdit(b, true));
       list.querySelectorAll('[data-decline]').forEach((b) => b.onclick = () => decideEdit(b, false));
     } catch (e) { list.innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
