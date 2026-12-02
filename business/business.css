@@ -95,3 +95,20 @@ code { overflow-wrap: anywhere; }
 .biz input.otp { max-width: 240px; font-size: var(--text-heading); line-height: var(--lh-heading); font-weight: 700; letter-spacing: 0.3em; font-variant-numeric: tabular-nums; text-align: center; }
 #emailStep .btn, #codeStep .btn { margin-top: var(--space-tight); }
 button.link:disabled { color: var(--ink-soft); text-decoration: none; cursor: default; }
+
+/* Business picture (Dec 2): the ready-made pictures an owner can choose. Same shapes and colours as the app draws. */
+.pic-box { display: grid; gap: var(--space-tight); margin: var(--space-base) 0; padding: var(--space-base); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.pic-box h3 { margin: 0; font: 700 var(--text-body)/var(--lh-body) var(--sans); }
+.pic-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: var(--space-snug); }
+.pic-choice { display: grid; justify-items: center; gap: var(--space-tight); min-height: 44px; padding: var(--space-snug) var(--space-tight); background: none; border: 2px solid transparent; border-radius: 14px; cursor: pointer; font: 600 var(--text-meta)/var(--lh-meta) var(--sans); color: var(--ink); }
+.pic-choice:hover { border-color: var(--line); }
+.pic-choice[aria-checked="true"] { border-color: var(--teal); background: var(--teal-soft); }
+.pic-choice:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+.pic-choice:disabled { opacity: .6; cursor: default; }
+.bp { width: 64px; height: 64px; border-radius: 16px; display: grid; place-items: center; overflow: hidden; font: 800 26px/1 var(--sans); letter-spacing: .3px; }
+.bp svg { width: 56%; height: 56%; display: block; fill: currentColor; }
+.bp.initials_plum { background: var(--plum); color: var(--on-plum); }
+.bp.initials_teal { background: var(--teal); color: #fff; }
+.bp.letter_ivory { background: var(--ice, #F5EFE3); color: var(--ink); border: 1px solid var(--line); font: 600 36px/1 var(--serif); }
+.bp.category { background: var(--teal-soft); color: var(--teal); }
+.bp.shopfront { background: var(--surface); color: var(--teal); border: 1px solid var(--line); }

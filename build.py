@@ -113,6 +113,8 @@ _new = re.sub(r'href="/business/business\.css(\?v=\w+)?"', f'href="/business/bus
 # other would break the sign-in code step.
 _BIZ_JS_VERSION = hashlib.sha1((ROOT / 'business/app.js').read_bytes()).hexdigest()[:8]
 _new = re.sub(r'src="/business/app\.js(\?v=\w+)?"', f'src="/business/app.js?v={_BIZ_JS_VERSION}"', _new)
+_BIZ_ICONS_VERSION = hashlib.sha1((ROOT / 'business/icons.js').read_bytes()).hexdigest()[:8]
+_new = re.sub(r'src="/business/icons\.js(\?v=\w+)?"', f'src="/business/icons.js?v={_BIZ_ICONS_VERSION}"', _new)
 _new = re.sub(r'src="/assets/mark\.png(\?v=\w*)?"', f'src="/assets/mark.png?v={MARK_VERSION}"', _new)
 # Its header is the shared one (Nov 23: the phone Menu), with For business marked as the current page.
 _new = re.sub(r'<header class="top">.*?</header>\n(?:<script>document\.querySelectorAll\(\'\.nav-menu[^\n]*</script>\n|<script src="/assets/menu\.js[^\n]*</script>\n)*', lambda _m: top('/business/'), _new, count=1, flags=re.S)

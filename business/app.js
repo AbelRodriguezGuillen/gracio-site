@@ -324,6 +324,7 @@
     $('detailsTitle').textContent = 'Details of ' + b.place_name;
     $('dError').textContent = '';
     show('detailsBox');
+    loadPicture();
     loadDetails();
     window.scrollTo(0, 0);
   }
@@ -347,6 +348,68 @@
     });
     $('dNote').value = (h && h.note) || '';
     $('dHoursOn').onchange();
+  }
+
+  // ---------- business picture ----------
+  // The ready-made pictures (the gold bow tie is not one: a business must not look like Gracio answering).
+  // The same five the app draws (src/components/BusinessPicture.tsx there); initials worked out the same way.
+  var PICTURES = [['initials_plum', 'Initials, plum'], ['initials_teal', 'Initials, teal'], ['letter_ivory', 'Letter, ivory'], ['category', 'Your category'], ['shopfront', 'Shop front']];
+  var SKIP_WORDS = { the: 1, a: 1, an: 1, and: 1, of: 1, at: 1, 'in': 1, on: 1, 'for': 1, by: 1, '&': 1 };
+  function initials(name) {
+    var words = String(name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/['’`.]/g, '').split(/[^\p{L}\p{N}&]+/u).filter(Boolean);
+    var telling = words.filter(function (w) { return !SKIP_WORDS[w.toLowerCase()]; });
+    var use = (telling.length ? telling : words.filter(function (w) { return w !== '&'; })).slice(0, 2);
+    return use.map(function (w) { return Array.from(w)[0].toUpperCase(); }).join('') || '•';
+  }
+  function iconSvg(key) {
+    var set = window.GRACIO_ICONS || { box: 512, icons: {} };
+    var icon = set.icons[key] || set.icons.misc;
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + set.box + ' ' + set.box);
+    svg.setAttribute('aria-hidden', 'true');
+    if (icon) { var path = document.createElementNS(NS, 'path'); path.setAttribute('d', icon.d); svg.appendChild(path); }
+    return svg;
+  }
+  function pictureTile(kind, name, cat) {
+    var tile = el('span', 'bp ' + kind);
+    if (kind === 'category') tile.appendChild(iconSvg(cat));
+    else if (kind === 'shopfront') tile.appendChild(iconSvg('shopfront'));
+    else tile.textContent = kind === 'letter_ivory' ? Array.from(initials(name))[0] : initials(name);
+    return tile;
+  }
+  function loadPicture() {
+    var forPlace = detailsPlace, box = $('picChoices'), state = $('picState');
+    box.textContent = '';
+    state.textContent = '';
+    sb.rpc('place_pictures', { p_place_ids: [forPlace.place_id] }).then(function (r) {
+      if (detailsPlace !== forPlace) return;
+      if (r.error) { state.textContent = r.error.message; return; }
+      var row = (r.data || [])[0] || {};
+      var current = row.picture || 'initials_plum';
+      PICTURES.forEach(function (p) {
+        var b = el('button', 'pic-choice');
+        b.type = 'button';
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', String(p[0] === current));
+        b.dataset.picture = p[0];
+        b.appendChild(pictureTile(p[0], forPlace.place_name, row.category || 'misc'));
+        b.appendChild(el('span', '', p[1]));
+        b.onclick = function () {
+          if (b.getAttribute('aria-checked') === 'true') return;
+          var all = box.querySelectorAll('.pic-choice');
+          all.forEach(function (x) { x.disabled = true; });
+          state.textContent = 'Saving…';
+          sb.rpc('set_business_picture', { p_place_id: forPlace.place_id, p_picture: p[0] }).then(function (w) {
+            all.forEach(function (x) { x.disabled = false; });
+            if (w.error) { state.textContent = w.error.message; return; }
+            all.forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });
+            state.textContent = 'Saved. People see it the next time they open the Gracio app.';
+          });
+        };
+        box.appendChild(b);
+      });
+    });
   }
 
   function loadDetails() {
