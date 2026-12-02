@@ -12,6 +12,8 @@ ROOT = pathlib.Path(__file__).parent
 # Version tag on the style sheets, so browsers load the new styles as soon as they change.
 CSS_VERSION = hashlib.sha1((ROOT / 'assets/site.css').read_bytes()).hexdigest()[:8]
 BIZ_CSS_VERSION = hashlib.sha1((ROOT / 'business/business.css').read_bytes()).hexdigest()[:8]
+# And on the mark beside the name (Dec 2: it became the bow tie; without a tag browsers kept showing the old picture).
+MARK_VERSION = hashlib.sha1((ROOT / 'assets/mark.png').read_bytes()).hexdigest()[:8]
 # Version tags on the page scripts too (Nov 25: every script is a file, so pages can forbid inline scripts).
 def js_version(name):
     return hashlib.sha1((ROOT / f'assets/{name}.js').read_bytes()).hexdigest()[:8]
@@ -61,7 +63,7 @@ def top(path):
     links = ''.join(f'<a href="{h}"{current if h == path else ""}>{label}</a>' for h, label in NAV)
     biz = ' aria-current="page"' if path == '/business/' else ''
     return f'''<header class="top"><div class="wrap">
-  <a class="brand" href="/" aria-label="Gracio home"><img src="/assets/mark.png" alt=""><span>Gracio</span></a>
+  <a class="brand" href="/" aria-label="Gracio home"><img src="/assets/mark.png?v={MARK_VERSION}" alt=""><span>Gracio</span></a>
   <nav class="nav-wide" aria-label="Main">{links}<a class="nav-cta" href="/business/"{biz}>For business</a></nav>
   <details class="nav-menu">
     <summary aria-label="Menu"><span class="bars" aria-hidden="true"></span>Menu</summary>
@@ -74,7 +76,7 @@ def top(path):
 
 FOOT = '''<footer><div class="wrap">
   <div class="foot-brand">
-    <a class="brand" href="/" aria-label="Gracio home"><img src="/assets/mark.png" alt=""><span>Gracio</span></a>
+    <a class="brand" href="/" aria-label="Gracio home"><img src="/assets/mark.png?v={MARK_VERSION}" alt=""><span>Gracio</span></a>
     <p>Service, scored. An independent app made in Bergen County, New Jersey.</p>
   </div>
   <nav aria-label="Gracio"><h2>Gracio</h2><a href="/">Home</a><a href="/#how">How it works</a><a href="/support.html">Support</a></nav>
@@ -88,7 +90,7 @@ FOOT = '''<footer><div class="wrap">
 </div></footer>
 </body>
 </html>
-'''
+'''.replace('{MARK_VERSION}', MARK_VERSION)
 
 for src in sorted((ROOT / 'src').glob('*.html')):
     text = src.read_text()
@@ -111,6 +113,7 @@ _new = re.sub(r'href="/business/business\.css(\?v=\w+)?"', f'href="/business/bus
 # other would break the sign-in code step.
 _BIZ_JS_VERSION = hashlib.sha1((ROOT / 'business/app.js').read_bytes()).hexdigest()[:8]
 _new = re.sub(r'src="/business/app\.js(\?v=\w+)?"', f'src="/business/app.js?v={_BIZ_JS_VERSION}"', _new)
+_new = re.sub(r'src="/assets/mark\.png(\?v=\w*)?"', f'src="/assets/mark.png?v={MARK_VERSION}"', _new)
 # Its header is the shared one (Nov 23: the phone Menu), with For business marked as the current page.
 _new = re.sub(r'<header class="top">.*?</header>\n(?:<script>document\.querySelectorAll\(\'\.nav-menu[^\n]*</script>\n|<script src="/assets/menu\.js[^\n]*</script>\n)*', lambda _m: top('/business/'), _new, count=1, flags=re.S)
 if _new != _html:
