@@ -4,11 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gracio Admin</title>
+<!-- Saved to the home screen (Abel, Dec 2): its own icon, the bow tie on teal (tools/make-admin-icon.js), and its name. -->
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Gracio Admin">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-aMQjaUMMHEjyHGBCq0SPIsfQFdSNtmYRE25KJPDNJvE='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-VcZXhvUCjAI4pHI2Ni4Peu1zhOakEziPPcwA/m4UDAg='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -160,6 +164,7 @@
     <div class="logo">Gracio<small>Admin</small></div>
     <div class="spacer"></div>
     <span id="who" class="meta"></span>
+    <button id="iconNumber" class="btn hidden" title="Shows how many items are waiting on this page's home-screen icon">Number on icon</button>
     <button id="signOut" class="btn hidden">Sign out</button>
   </div>
   <nav id="tabs" class="hidden">
@@ -616,6 +621,59 @@
     afterSignIn(data.session);
   };
   $('password').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('doSignIn').click(); });
+
+  // ---------- the number on the home-screen icon (Abel, Dec 2) ----------
+  // When this page is saved to the home screen, its icon can carry a number: how many items are waiting across the
+  // tabs (the same numbers as the tabs' own badges). The phone only allows it once notifications are allowed for
+  // this web app, which has to be asked from a tap: the "Number on icon" button. The number is set whenever this
+  // page loads or refreshes its counts; the phone does not let a page change it while the page is closed.
+  const canBadge = 'setAppBadge' in navigator;
+  const waitingTotal = () => [...document.querySelectorAll('#tabs .badge')].filter((b) => !b.classList.contains('hidden')).reduce((n, b) => n + (parseInt(b.textContent, 10) || 0), 0);
+  const setIconNumber = () => {
+    if (!canBadge) return;
+    const n = $('tabs').classList.contains('hidden') ? 0 : waitingTotal();
+    (n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+  };
+  const iconNumberButton = () => $('iconNumber').classList.toggle('hidden', !(canBadge && 'Notification' in window && Notification.permission === 'default') || $('tabs').classList.contains('hidden'));
+  $('iconNumber').onclick = async () => {
+    const answer = await Notification.requestPermission().catch(() => 'denied');
+    iconNumberButton();
+    setIconNumber();
+    toast(answer === 'granted' ? 'The icon will show how many items are waiting.' : 'Not allowed. You can allow notifications for Gracio Admin in the phone\'s Settings.');
+  };
+  new MutationObserver(() => { setIconNumber(); iconNumberButton(); }).observe($('tabs'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+
+  // ---------- look closely at a picture (Abel, Dec 2) ----------
+  // Tap a business's picture in the Details tab to open it large; tap it again to zoom in (then drag to move
+  // around); Close or the dark edge closes it.
+  const openPicture = (src, label) => {
+    const shade = document.createElement('div');
+    shade.setAttribute('role', 'dialog');
+    shade.setAttribute('aria-label', label);
+    shade.style.cssText = 'position:fixed;inset:0;z-index:50;background:rgba(20,10,16,.92);overflow:auto;display:grid;place-items:center;padding:56px 12px 24px';
+    const img = document.createElement('img');
+    img.src = src;
+    img.alt = label;
+    img.dataset.zoom = '1';
+    img.style.cssText = 'width:min(92vw,512px);height:auto;border-radius:12px;cursor:zoom-in;background:#fff';
+    img.onclick = (e) => {
+      e.stopPropagation();
+      const big = img.dataset.zoom === '1';
+      img.dataset.zoom = big ? '2' : '1';
+      img.style.width = big ? 'min(250vw,1280px)' : 'min(92vw,512px)';
+      img.style.cursor = big ? 'zoom-out' : 'zoom-in';
+    };
+    const close = document.createElement('button');
+    close.className = 'btn';
+    close.textContent = 'Close';
+    close.style.cssText = 'position:fixed;top:12px;right:12px;z-index:51';
+    const done = () => { shade.remove(); close.remove(); };
+    close.onclick = done;
+    shade.onclick = done;
+    document.body.append(shade, close);
+    shade.appendChild(img);
+    close.focus();
+  };
 
   $('signOut').onclick = async () => {
     await sb.auth.signOut();
@@ -1271,13 +1329,13 @@
   // bucket; it shows here through a short-lived link. "Was" names what the business shows now.
   const BIZ_PICTURE_WAS = { initials_teal: 'Initials on teal', letter_ivory: 'Letter on ivory', category: 'Its category symbol', shopfront: 'A shop front' };
   const bizPictureWas = (v) => !v ? 'Its initials on plum (the starting picture)' : BIZ_PICTURE_WAS[v] || 'Another uploaded picture';
-  const bizPictureDiff = (r) => `<div class="was">Was: ${esc(bizPictureWas((r.previous || {}).picture))}</div><div class="now">New:</div><img data-bizpic="${esc(r.changes.picture)}" alt="The picture ${esc(r.place_name)} sent" style="width:128px;height:128px;border-radius:32px;object-fit:cover;background:var(--line);display:block;margin-top:6px"><div class="meta">Shown in the app as a rounded square beside the business's replies and name. Decline a picture with a phone number, prices, an offer, someone else's logo, or anything not suitable.</div>`;
+  const bizPictureDiff = (r) => `<div class="was">Was: ${esc(bizPictureWas((r.previous || {}).picture))}</div><div class="now">New:</div><img data-bizpic="${esc(r.changes.picture)}" alt="The picture ${esc(r.place_name)} sent" style="width:128px;height:128px;border-radius:32px;object-fit:cover;background:var(--line);display:block;margin-top:6px"><div class="meta">Tap the picture to open it large and zoom in. Shown in the app as a rounded square beside the business's replies and name. Decline a picture with a phone number, prices, an offer, someone else's logo, or anything not suitable.</div>`;
   const loadBizPictures = async (root) => {
     const imgs = [...root.querySelectorAll('img[data-bizpic]')];
     if (!imgs.length) return;
     const { data } = await sb.storage.from('business-pictures').createSignedUrls(imgs.map((i) => i.dataset.bizpic), 300).catch(() => ({ data: [] }));
     const links = Object.fromEntries((data || []).filter((d) => d.signedUrl).map((d) => [d.path, d.signedUrl]));
-    imgs.forEach((i) => { if (links[i.dataset.bizpic]) i.src = links[i.dataset.bizpic]; else i.replaceWith(Object.assign(document.createElement('div'), { className: 'meta', textContent: 'The picture file is missing (the owner may have taken it back).' })); });
+    imgs.forEach((i) => { if (links[i.dataset.bizpic]) { i.src = links[i.dataset.bizpic]; i.style.cursor = 'zoom-in'; i.title = 'Tap to open it large'; i.tabIndex = 0; i.onclick = () => openPicture(i.src, i.alt); i.onkeydown = (e) => { if (e.key === 'Enter') openPicture(i.src, i.alt); }; } else i.replaceWith(Object.assign(document.createElement('div'), { className: 'meta', textContent: 'The picture file is missing (the owner may have taken it back).' })); });
   };
   // ---------- profile pictures (admins only) ----------
   const PICTURE_REASONS = { not_appropriate: 'Not appropriate', text_or_contact: 'Text, contact details or ads', impersonation: 'Someone else, or a business or brand', unclear: 'Can\'t be made out', other: 'Other (write a note)' };
