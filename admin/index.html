@@ -12,7 +12,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-VcZXhvUCjAI4pHI2Ni4Peu1zhOakEziPPcwA/m4UDAg='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-MiMR5sUUyjoxZ1PMR42loerj7nxzCqXcW95wrYcmNNM='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -398,6 +398,7 @@
   <!-- All accounts (admins only) -->
   <section id="tab-users" class="hidden">
     <div id="userStats" class="tiles"></div>
+    <div id="deletedAccounts"></div>
     <div class="toolbar">
       <input id="userSearch" placeholder="Search name or email" style="flex:1;min-width:180px;width:auto">
       <select id="userSort">
@@ -1885,6 +1886,25 @@
     return d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 60 ? d + ' days ago' : new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
+  // Deleted accounts (Dec 2): when, the reason picked and the note, with nothing that says whose account it was.
+  const DELETE_REASON = { not_using: "Doesn't use it enough", missing_places: "The places they want aren't here", notifications: 'Too many emails or notifications', privacy: 'Privacy concerns', other_account: 'Has another account', trouble: "Something isn't working", other: 'Something else', none: 'No reason given' };
+  async function loadDeletedAccounts() {
+    const box = $('deletedAccounts');
+    if (!box) return;
+    try {
+      const d = await rpc('admin_account_deletions', { p_limit: 100 });
+      const reasons = Object.entries(d.by_reason || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="pill">${esc(DELETE_REASON[k] || k)}: ${fmt(n)}</span>`).join(' ');
+      const rows = (d.rows || []).map((r) => `
+        <div class="row deleted-row">
+          <div><b>${esc(DELETE_REASON[r.reason || 'none'] || r.reason)}</b>${r.note ? `<div class="meta">“${esc(r.note)}”</div>` : ''}
+            <div class="meta">${esc(when(r.deleted_at))} · signed in with ${esc(r.sign_in)} · account ${fmt(r.account_days)} day${r.account_days === 1 ? '' : 's'} old · ${fmt(r.reviews)} review${r.reviews === 1 ? '' : 's'}${r.managed_business ? ' · managed a business' : ''}</div></div>
+        </div>`).join('');
+      box.innerHTML = `<details class="card"${d.total ? '' : ' hidden'} id="deletedCard"><summary><b>Deleted accounts</b> <span class="meta">${fmt(d.last_7d)} in the last 7 days · ${fmt(d.last_30d)} in 30 days · ${fmt(d.total)} in all</span></summary>
+        <p class="meta">Nothing here says whose account it was: only when, why, and a few facts about the account.</p>
+        <p>${reasons}</p>${rows}</details>` + (d.total ? '' : '<p class="meta">No account has been deleted since this record began (Dec 2).</p>');
+    } catch (e) { box.innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
+  }
+
   async function loadUsers(reset) {
     const list = $('usersList');
     if (reset) {
@@ -1893,8 +1913,9 @@
       rpc('admin_account_stats').then((st) => {
         const tile = (v, k, s = '') => `<div class="tile"><div class="v">${fmt(v)}</div><div class="k">${k}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
         $('userStats').innerHTML = tile(st.total, 'Accounts') + (st.active_1d !== undefined ? tile(st.active_1d, 'Signed in', 'last 24 hours') : '') + tile(st.active_7d, 'Signed in', 'last 7 days') + tile(st.active_30d, 'Signed in', 'last 30 days')
-          + tile(st.new_7d, 'New', 'last 7 days') + tile(st.new_30d, 'New', 'last 30 days') + tile(st.with_reviews, 'Have posted a review') + tile(st.suspended, 'Suspended');
-      }).catch((e) => { $('userStats').innerHTML = `<div class="card error">${esc(e.message)}</div>`; });
+          + tile(st.new_7d, 'New', 'last 7 days') + tile(st.new_30d, 'New', 'last 30 days') + tile(st.with_reviews, 'Have posted a review') + tile(st.suspended, 'Suspended')
+          + (st.deleted_total !== undefined ? tile(st.deleted_30d, 'Deleted', 'last 30 days · ' + fmt(st.deleted_total) + ' in all') : '');
+      }).catch((e) => { $('userStats').innerHTML = `<div class="card error">${esc(e.message)}</div>`; });      loadDeletedAccounts();
     }
     try {
       const rows = await rpc('admin_accounts', { p_search: $('userSearch').value, p_sort: $('userSort').value, p_limit: 50, p_offset: usersOffset });
@@ -2643,6 +2664,7 @@
         ${serverLoadCard(load, acct, tile)}
         <div class="tiles">
           ${tile(fmt(m.new_users), 'New users', fmt(m.total_users) + ' total')}
+          ${acct && acct.deleted_total !== undefined ? tile(fmt(acct.deleted_30d), 'Deleted accounts', 'last 30 days · ' + fmt(acct.deleted_7d) + ' in 7 days · ' + fmt(acct.deleted_total) + ' in all') : ''}
           ${acct ? tile(fmt(acct.active_7d), 'Signed in (7 days)', 'accounts') + tile(fmt(acct.active_30d), 'Signed in (30 days)', 'accounts') : ''}
           ${tile(fmt(m.new_reviews), 'New reviews', 'published · ' + fmt(m.total_reviews) + ' published total')}
           ${tile(fmt(m.new_updates), 'Review updates')}
