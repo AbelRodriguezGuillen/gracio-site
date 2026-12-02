@@ -17,7 +17,7 @@
     equipment: 'Equipment', comfort: 'Comfort' };
   var WORDS = ['Rude', 'Cold', 'Fine', 'Polite', 'Gracious'];
   var PAGE = 10, FIRST = 3;
-  var WINGS = 'M21 10 L4.4 0.3 Q3.5 0 2.6 0 Q0 0 0 2.8 L0 17.2 Q0 20 2.6 20 Q3.5 20 4.4 19.7 Z M21 10 L37.6 0.3 Q38.5 0 39.4 0 Q42 0 42 2.8 L42 17.2 Q42 20 39.4 20 Q38.5 20 37.6 19.7 Z';
+  var WINGS = 'M21 10 C18.14 7.61 13.84 1.41 4.3 0.93 C1.43 0.93 0 2.36 0 5.23 L0 14.77 C0 17.64 1.43 19.07 4.3 19.07 C13.84 18.59 18.14 12.39 21 10 Z M21 10 C23.86 7.61 28.16 1.41 37.7 0.93 C40.57 0.93 42 2.36 42 5.23 L42 14.77 C42 17.64 40.57 19.07 37.7 19.07 C28.16 18.59 23.86 12.39 21 10 Z';
   var $ = function (id) { return document.getElementById(id); };
   var id = decodeURIComponent(location.hash.slice(1));
   var word = function (v) { return WORDS[Math.min(5, Math.max(1, Math.round(v))) - 1]; };
@@ -30,12 +30,12 @@
   };
   // Bow ties like the app's: the app icon's shape, a darker knot on every tie when the score is above 4.
   var ties = function (value, color, width) {
-    var h = (width / 2.1).toFixed(1), knot = value > 4 ? '<rect x="16.9" y="5.3" width="8.2" height="9.4" rx="1.9" fill="#000" fill-opacity="0.2"/>' : '';
+    var h = (width / 2.1).toFixed(1), knot = value > 4 ? '<rect x="17.66" y="5.94" width="6.68" height="8.11" rx="2.15" fill="#000" fill-opacity="0.2"/>' : '';
     var out = '';
     for (var i = 0; i < 5; i++) {
       var f = Math.max(0, Math.min(1, value - i));
-      out += '<svg width="' + width + '" height="' + h + '" viewBox="0 0 42 20"><g fill="' + color + '" fill-opacity="0.18"><path d="' + WINGS + '"/><rect x="16.9" y="5.3" width="8.2" height="9.4" rx="1.9"/></g>' +
-        (f > 0 ? '<svg width="' + (42 * f) + '" height="20" viewBox="0 0 ' + (42 * f) + ' 20" overflow="hidden"><g fill="' + color + '"><path d="' + WINGS + '"/><rect x="16.9" y="5.3" width="8.2" height="9.4" rx="1.9"/></g>' + knot + '</svg>' : '') +
+      out += '<svg width="' + width + '" height="' + h + '" viewBox="0 0 42 20"><g fill="' + color + '" fill-opacity="0.18"><path d="' + WINGS + '"/><rect x="17.66" y="5.94" width="6.68" height="8.11" rx="2.15"/></g>' +
+        (f > 0 ? '<svg width="' + (42 * f) + '" height="20" viewBox="0 0 ' + (42 * f) + ' 20" overflow="hidden"><g fill="' + color + '"><path d="' + WINGS + '"/><rect x="17.66" y="5.94" width="6.68" height="8.11" rx="2.15"/></g>' + knot + '</svg>' : '') +
         '</svg>';
     }
     return out;
