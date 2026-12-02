@@ -116,3 +116,13 @@ button.link:disabled { color: var(--ink-soft); text-decoration: none; cursor: de
 .bp.own { background: var(--surface); border: 1px solid var(--line); }
 .bp.own img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pic-own { display: grid; gap: var(--space-tight); justify-items: start; padding-top: var(--space-snug); border-top: 1px solid var(--line); }
+.pic-editor { display: grid; gap: var(--space-tight); justify-items: start; width: 100%; }
+.pic-canvas { width: min(280px, 100%); height: auto; aspect-ratio: 1; border-radius: 25%; border: 1px solid var(--line); background: #fff; touch-action: none; cursor: grab; }
+.pic-canvas:active { cursor: grabbing; }
+.pic-canvas:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+.pic-editor input[type="range"] { width: min(280px, 100%); padding: 0; border: 0; accent-color: var(--teal); min-height: 44px; }
+.pic-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-snug); }
+.pic-save { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-snug); padding-top: var(--space-snug); border-top: 1px solid var(--line); }
+.pic-notice { margin: 0; padding: var(--space-snug) var(--space-base); border-radius: 12px; background: var(--plum-soft); color: var(--ink); font: 600 var(--text-body)/var(--lh-body) var(--sans); }
+.pic-notice.good { background: var(--teal-soft); border-left: 4px solid var(--teal); }
+.pic-notice.bad { background: #F6E1DE; border-left: 4px solid #A3352B; }

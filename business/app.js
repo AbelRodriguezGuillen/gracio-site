@@ -353,10 +353,12 @@
   // ---------- business picture ----------
   // The ready-made pictures (the gold bow tie is not one: a business must not look like Gracio answering).
   // The same five the app draws (src/components/BusinessPicture.tsx there); initials worked out the same way.
+  // Nothing is saved or sent until "Save picture" is pressed (Abel, Dec 2): tapping a ready-made one only selects
+  // it, and a picture of the owner's own is first cut and adjusted here (move, zoom, turn).
   var PICTURES = [['initials_plum', 'Initials, plum'], ['initials_teal', 'Initials, teal'], ['letter_ivory', 'Letter, ivory'], ['category', 'Your category'], ['shopfront', 'Shop front']];
   var SKIP_WORDS = { the: 1, a: 1, an: 1, and: 1, of: 1, at: 1, 'in': 1, on: 1, 'for': 1, by: 1, '&': 1 };
   function initials(name) {
-    var words = String(name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/['’`.]/g, '').split(/[^\p{L}\p{N}&]+/u).filter(Boolean);
+    var words = String(name || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/['’`.]/g, '').split(/[^\p{L}\p{N}&]+/u).filter(Boolean);
     var telling = words.filter(function (w) { return !SKIP_WORDS[w.toLowerCase()]; });
     var use = (telling.length ? telling : words.filter(function (w) { return w !== '&'; })).slice(0, 2);
     return use.map(function (w) { return Array.from(w)[0].toUpperCase(); }).join('') || '•';
@@ -378,11 +380,12 @@
     else tile.textContent = kind === 'letter_ivory' ? Array.from(initials(name))[0] : initials(name);
     return tile;
   }
-  // The owner's own picture (Dec 2): chosen on this device, cut to a square and made small here, uploaded, then
-  // sent to Gracio for approval through the same "changes" approval as the other details. Nothing shows until
-  // it is approved.
+
   var PICTURE_BUCKET = 'business-pictures', PICTURE_SIZE = 512;
-  var pictureState = { approved: null, pending: null, known: false, detailsKnown: false };
+  // approved / pending: the files that show and that wait (everything else in the folder is old and is cleared).
+  // saved: the ready-made picture in use now ('own' for an uploaded one). choice: what is selected but not saved.
+  var pictureState = { approved: null, pending: null, known: false, detailsKnown: false, saved: null, choice: null, waiting: false };
+  var edit = null; // the owner's own picture being adjusted: { img, zoom, x, y, turn }
   function newId() { return crypto.randomUUID ? crypto.randomUUID() : ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, function (c) { return (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16); }); }
   // Old files (replaced, declined or taken back) are removed once we know which one shows and which one waits.
   function tidyPictures(forPlace) {
@@ -393,8 +396,56 @@
       if (old.length) sb.storage.from(PICTURE_BUCKET).remove(old);
     });
   }
-  // The middle square of the chosen picture, 512 by 512, as a JPEG.
-  function squareJpeg(file) {
+  function pictureNotice(text, kind) {
+    var n = $('picNotice');
+    n.textContent = text || '';
+    n.className = 'pic-notice' + (kind ? ' ' + kind : '');
+    show('picNotice', !!text);
+    if (text && n.scrollIntoView) n.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  // What "Save picture" would do right now, and whether it can.
+  function pictureButtons() {
+    var c = pictureState.choice;
+    var changed = !!c && (c === 'own' ? !!edit : c !== pictureState.saved);
+    $('picSave').disabled = !changed || (c === 'own' && pictureState.waiting);
+    $('picSave').textContent = c === 'own' ? 'Send picture for approval' : 'Save picture';
+    show('picUnsaved', changed);
+    $('picUpload').disabled = pictureState.waiting;
+    show('picWait', pictureState.waiting);
+    $('picChoices').querySelectorAll('.pic-choice').forEach(function (x) { x.setAttribute('aria-checked', String(x.dataset.picture === (c || pictureState.saved))); });
+  }
+
+  // ----- adjusting the owner's own picture: a square window onto it; drag to move, slide to zoom, turn by quarters -----
+  function turned() { return edit.turn % 2 === 1; }
+  function drawPicture(canvas) {
+    var N = canvas.width, g = canvas.getContext('2d');
+    var w = edit.img.naturalWidth, h = edit.img.naturalHeight;
+    var s = (N / Math.min(w, h)) * edit.zoom;
+    // Keep the picture covering the whole square.
+    var spanX = ((turned() ? h : w) * s - N) / 2, spanY = ((turned() ? w : h) * s - N) / 2;
+    edit.x = Math.max(-spanX / N, Math.min(spanX / N, edit.x));
+    edit.y = Math.max(-spanY / N, Math.min(spanY / N, edit.y));
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, N, N);
+    g.translate(N / 2 + edit.x * N, N / 2 + edit.y * N);
+    g.rotate(edit.turn * Math.PI / 2);
+    g.scale(s, s);
+    g.drawImage(edit.img, -w / 2, -h / 2);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  function openEditor(img) {
+    edit = { img: img, zoom: 1, x: 0, y: 0, turn: 0 };
+    $('picZoom').value = '1';
+    show('picEditor');
+    drawPicture($('picCanvas'));
+    pictureState.choice = 'own';
+    pictureNotice('');
+    pictureButtons();
+    $('picEditor').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function closeEditor() { edit = null; show('picEditor', false); }
+  function readPicture(file) {
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
       reader.onerror = function () { reject(new Error('That file couldn’t be read.')); };
@@ -402,32 +453,71 @@
         var img = new Image();
         img.onerror = function () { reject(new Error('That file isn’t a picture we can use. Try a JPEG or PNG.')); };
         img.onload = function () {
-          var side = Math.min(img.naturalWidth, img.naturalHeight);
-          if (side < 128) { reject(new Error('That picture is too small. Choose one at least 128 pixels wide and tall.')); return; }
-          var c = document.createElement('canvas');
-          c.width = c.height = PICTURE_SIZE;
-          var g = c.getContext('2d');
-          g.fillStyle = '#fff';
-          g.fillRect(0, 0, PICTURE_SIZE, PICTURE_SIZE);
-          g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, PICTURE_SIZE, PICTURE_SIZE);
-          c.toBlob(function (blob) { blob ? resolve(blob) : reject(new Error('That picture couldn’t be prepared.')); }, 'image/jpeg', 0.86);
+          if (Math.min(img.naturalWidth, img.naturalHeight) < 128) reject(new Error('That picture is too small. Choose one at least 128 pixels wide and tall.'));
+          else resolve(img);
         };
         img.src = reader.result;
       };
       reader.readAsDataURL(file);
     });
   }
+  (function () {
+    var canvas = $('picCanvas'), drag = null;
+    canvas.onpointerdown = function (e) { if (!edit) return; drag = { px: e.clientX, py: e.clientY, x: edit.x, y: edit.y }; canvas.setPointerCapture(e.pointerId); };
+    canvas.onpointermove = function (e) {
+      if (!drag || !edit) return;
+      var shown = canvas.getBoundingClientRect().width;
+      edit.x = drag.x + (e.clientX - drag.px) / shown;
+      edit.y = drag.y + (e.clientY - drag.py) / shown;
+      drawPicture(canvas);
+    };
+    canvas.onpointerup = canvas.onpointercancel = function () { drag = null; };
+    // Arrow keys move it too, for people not using a pointer.
+    canvas.onkeydown = function (e) {
+      var step = { ArrowLeft: [-0.03, 0], ArrowRight: [0.03, 0], ArrowUp: [0, -0.03], ArrowDown: [0, 0.03] }[e.key];
+      if (!step || !edit) return;
+      e.preventDefault();
+      edit.x += step[0]; edit.y += step[1];
+      drawPicture(canvas);
+    };
+    $('picZoom').oninput = function () { if (!edit) return; edit.zoom = Number($('picZoom').value) || 1; drawPicture(canvas); };
+    $('picRotate').onclick = function () { if (!edit) return; edit.turn = (edit.turn + 1) % 4; edit.x = 0; edit.y = 0; drawPicture(canvas); };
+    $('picCancel').onclick = function () { closeEditor(); pictureState.choice = null; pictureNotice(''); pictureButtons(); };
+  })();
   $('picUpload').onclick = function () { $('picFile').value = ''; $('picFile').click(); };
   $('picFile').onchange = function () {
     var file = $('picFile').files && $('picFile').files[0];
     if (!file) return;
-    var forPlace = detailsPlace, state = $('picState'), btn = $('picUpload');
-    if (file.size > 20 * 1024 * 1024) { state.textContent = 'That file is too big. Choose a picture under 20 MB.'; return; }
+    if (file.size > 20 * 1024 * 1024) { pictureNotice('That file is too big. Choose a picture under 20 MB.', 'bad'); return; }
+    readPicture(file).then(openEditor, function (e) { pictureNotice(e.message, 'bad'); });
+  };
+  $('picSave').onclick = function () {
+    var forPlace = detailsPlace, c = pictureState.choice, btn = $('picSave');
+    if (!c) return;
     btn.disabled = true;
-    state.textContent = 'Preparing your picture…';
+    if (c !== 'own') {
+      pictureNotice('Saving…');
+      sb.rpc('set_business_picture', { p_place_id: forPlace.place_id, p_picture: c }).then(function (w) {
+        if (detailsPlace !== forPlace) return;
+        if (w.error) { pictureNotice(w.error.message, 'bad'); pictureButtons(); return; }
+        pictureState.saved = c;
+        pictureState.choice = null;
+        pictureState.approved = null;
+        var own = $('picChoices').querySelector('.pic-choice.own');
+        if (own) own.remove();
+        tidyPictures(forPlace);
+        pictureButtons();
+        pictureNotice('Saved. People see your new picture the next time they open the Gracio app.', 'good');
+      });
+      return;
+    }
+    // The owner's own picture: made into a 512 by 512 JPEG as adjusted above, uploaded, then sent for approval.
+    pictureNotice('Sending your picture…');
+    var out = document.createElement('canvas');
+    out.width = out.height = PICTURE_SIZE;
+    drawPicture(out);
     var path = forPlace.place_id + '/' + newId() + '.jpg';
-    squareJpeg(file).then(function (blob) {
-      state.textContent = 'Uploading…';
+    new Promise(function (resolve, reject) { out.toBlob(function (blob) { blob ? resolve(blob) : reject(new Error('That picture couldn’t be prepared.')); }, 'image/jpeg', 0.86); }).then(function (blob) {
       return sb.storage.from(PICTURE_BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false }).then(function (u) {
         if (u.error) throw new Error('The picture couldn’t be uploaded. Please try again.');
         return sb.rpc('submit_place_edit', { p_place_id: forPlace.place_id, p_changes: { picture: path }, p_request_id: newId() }).then(function (r) {
@@ -435,34 +525,39 @@
         });
       });
     }).then(function () {
-      btn.disabled = false;
       if (detailsPlace !== forPlace) return;
-      state.textContent = 'Sent. We check every picture before it shows, usually within a day. Your current picture stays until then.';
+      closeEditor();
+      pictureState.choice = null;
+      pictureState.waiting = true;
+      pictureButtons();
+      pictureNotice('Your picture was sent. Gracio checks every picture before it shows, usually within a day. You’ll get a message when it’s decided; your current picture stays until then.', 'good');
       loadDetails();
     }, function (e) {
-      btn.disabled = false;
-      state.textContent = e && e.message ? e.message : 'Something went wrong. Please try again.';
+      pictureButtons();
+      pictureNotice(e && e.message ? e.message : 'Something went wrong. Please try again.', 'bad');
     });
   };
 
   function loadPicture() {
-    var forPlace = detailsPlace, box = $('picChoices'), state = $('picState');
+    var forPlace = detailsPlace, box = $('picChoices');
     box.textContent = '';
-    state.textContent = '';
-    pictureState = { approved: null, pending: null, known: false, detailsKnown: false };
+    closeEditor();
+    pictureNotice('');
+    pictureState = { approved: null, pending: null, known: false, detailsKnown: false, saved: null, choice: null, waiting: false };
+    pictureButtons();
     sb.rpc('place_pictures', { p_place_ids: [forPlace.place_id] }).then(function (r) {
       if (detailsPlace !== forPlace) return;
-      if (r.error) { state.textContent = r.error.message; return; }
+      if (r.error) { pictureNotice(r.error.message, 'bad'); return; }
       var row = (r.data || [])[0] || {};
-      var current = row.picture || 'initials_plum';
+      pictureState.saved = row.picture || 'initials_plum';
       pictureState.approved = row.picture === 'own' ? row.path : null;
       pictureState.known = true;
       tidyPictures(forPlace);
-      // The owner's own approved picture, shown as the chosen one. It is replaced by tapping a ready-made one.
+      // The owner's own approved picture, shown as the one in use. Saving a ready-made one replaces it.
       if (row.picture === 'own' && row.path) {
         var mine = el('span', 'pic-choice own');
         mine.setAttribute('role', 'radio');
-        mine.setAttribute('aria-checked', 'true');
+        mine.dataset.picture = 'own';
         var frame = el('span', 'bp own');
         var img = document.createElement('img');
         img.alt = '';
@@ -476,28 +571,19 @@
         var b = el('button', 'pic-choice');
         b.type = 'button';
         b.setAttribute('role', 'radio');
-        b.setAttribute('aria-checked', String(p[0] === current));
         b.dataset.picture = p[0];
         b.appendChild(pictureTile(p[0], forPlace.place_name, row.category || 'misc'));
         b.appendChild(el('span', '', p[1]));
+        // Selecting is not saving: "Save picture" does that.
         b.onclick = function () {
-          if (b.getAttribute('aria-checked') === 'true') return;
-          var all = box.querySelectorAll('.pic-choice');
-          all.forEach(function (x) { x.disabled = true; });
-          state.textContent = 'Saving…';
-          sb.rpc('set_business_picture', { p_place_id: forPlace.place_id, p_picture: p[0] }).then(function (w) {
-            all.forEach(function (x) { x.disabled = false; });
-            if (w.error) { state.textContent = w.error.message; return; }
-            pictureState.approved = null;
-            var own = box.querySelector('.pic-choice.own');
-            if (own) own.remove();
-            tidyPictures(forPlace);
-            all.forEach(function (x) { x.setAttribute('aria-checked', String(x === b)); });
-            state.textContent = 'Saved. People see it the next time they open the Gracio app.';
-          });
+          closeEditor();
+          pictureState.choice = p[0] === pictureState.saved ? null : p[0];
+          pictureNotice('');
+          pictureButtons();
         };
         box.appendChild(b);
       });
+      pictureButtons();
     });
   }
 
@@ -511,8 +597,8 @@
       pictureState.detailsKnown = true;
       tidyPictures(forPlace);
       // One change at a time waits for approval (the same rule as the details below).
-      $('picUpload').disabled = !!d.pending_id;
-      show('picWait', !!d.pending_id);
+      pictureState.waiting = !!d.pending_id;
+      pictureButtons();
       $('dPhone').value = d.phone || '';
       $('dWebsite').value = d.website || '';
       $('dAbout').value = d.about || '';
