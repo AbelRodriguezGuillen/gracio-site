@@ -12,7 +12,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-MiMR5sUUyjoxZ1PMR42loerj7nxzCqXcW95wrYcmNNM='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-UVnNa0K9bah89LKJrqTiRtvAcPpG3lJxZMr9YffJ08g='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -182,7 +182,7 @@
     <button data-tab="pictures" class="admin-only hidden">Pictures<span id="pictureBadge" class="badge hidden"></span></button>
     <button data-tab="feedback" class="admin-only hidden">Feedback<span id="feedbackBadge" class="badge hidden"></span></button>
     <button data-tab="words">Words</button>
-    <button data-tab="photos">Photos</button>
+    <button data-tab="photos">Photos<span id="photoBadge" class="badge hidden"></span></button>
     <button data-tab="metrics">Metrics</button>
     <button data-tab="emails">Emails &amp; push</button>
     <button data-tab="security" class="admin-only hidden">Security<span id="securityBadge" class="badge hidden"></span></button>
@@ -478,6 +478,18 @@
       <h3>Photos</h3>
       <p class="meta">New photos wait in the Reviews tab with their review (up to 10 per review or update). Tick "Leave out" on any you don't want, then approve; declining a review removes all its photos.</p>
     </div>
+    <div class="card">
+      <h3>Photos added without a review</h3>
+      <p class="meta" id="placePhotoHelp">People can add photos to a business from its page without writing a review. Each one waits here, oldest first, and shows only after you approve it. Approve a photo that shows the business, its food, products or work. Decline (the person sees your reason) anything that shows someone's face up close, a screenshot, an ad, text with phone numbers or links, or a different place.</p>
+      <div class="toolbar" style="margin-top:8px">
+        <select id="placePhotoView" aria-label="Which photos">
+          <option value="pending">Waiting</option>
+          <option value="approved">Approved</option>
+          <option value="removed">Hidden</option>
+        </select>
+      </div>
+      <div id="placePhotoList" style="margin-top:10px"></div>
+    </div>
     <div class="card admin-only hidden">
       <h3>Photos by review</h3>
       <p class="meta">One card per review, newest first (approved and waiting). Click a card to see its photos. Deleting can't be undone; the writer gets a message with your reason.</p>
@@ -758,6 +770,7 @@
     refreshReplyBadge();
     refreshEditBadge();
     refreshPictureBadge();
+    refreshPhotoBadge();
     refreshFeedbackBadge();
   }
 
@@ -778,6 +791,7 @@
   $('replyView').onchange = loadReplies;
   $('editView').onchange = loadEdits;
   $('pictureView').onchange = loadPictures;
+  $('placePhotoView').onchange = loadPlacePhotos;
   $('feedbackStatus').onchange = loadFeedback;
   $('feedbackKind').onchange = loadFeedback;
   $('suggestionStatus').onchange = loadSuggestions;
@@ -2044,7 +2058,64 @@
     return out;
   }
 
+  // ---------- photos added to a business without a review (Dec 3) ----------
+  async function refreshPhotoBadge() {
+    try {
+      const rows = await rpc('admin_place_photos', { p_status: 'pending', p_limit: 1 });
+      const n = rows.length ? Number(rows[0].total) : 0;
+      const b = $('photoBadge');
+      b.textContent = n;
+      b.classList.toggle('hidden', !n);
+    } catch {}
+  }
+
+  async function loadPlacePhotos() {
+    const view = $('placePhotoView').value;
+    const list = $('placePhotoList');
+    list.innerHTML = '<div class="empty">Loading…</div>';
+    try {
+      const rows = await rpc('admin_place_photos', { p_status: view, p_limit: 100 });
+      if (view === 'pending') refreshPhotoBadge();
+      if (!rows.length) { list.innerHTML = `<div class="empty">${view === 'pending' ? 'No photos waiting.' : view === 'approved' ? 'No approved photos yet.' : 'No hidden photos.'}</div>`; return; }
+      const urls = await photoUrls(rows.map((r) => r.path));
+      list.innerHTML = rows.map((r) => `<div class="card" data-place-photo="${esc(r.photo_id)}">
+          <div class="row"><span class="title">${esc(r.place_name)}</span>${r.place_town ? `<span class="meta">${esc(r.place_town)}</span>` : ''}</div>
+          <div class="meta">Added by ${esc(r.author_name)} · ${when(r.created_at)} · ${esc(PHOTO_TYPES[r.tag] || r.tag || '')}${r.width && r.height ? ` · ${fmt(r.width)} × ${fmt(r.height)}` : ''}</div>
+          <div class="photos"><figure>${urls.get(r.path) ? `<a href="${esc(urls.get(r.path))}" target="_blank" rel="noopener"><img src="${esc(urls.get(r.path))}" alt="Photo of ${esc(r.place_name)}"></a>` : '<div class="meta">Couldn’t load</div>'}</figure></div>
+          ${view === 'pending' ? `
+          <input data-f="reason" placeholder="Reason, if you decline (the person sees it)" maxlength="200" aria-label="Reason for declining">
+          <div class="actions"><button class="btn primary" data-pp="approve">Approve</button><button class="btn danger" data-pp="decline">Decline</button></div>`
+          : view === 'approved' ? `<div class="actions"><button class="btn danger" data-pp="hide">Hide</button></div>`
+          : `<div class="actions"><button class="btn" data-pp="show">Show again</button></div>`}
+        </div>`).join('');
+      list.querySelectorAll('[data-pp]').forEach((b) => b.onclick = () => decidePlacePhoto(b));
+    } catch (e) { list.innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
+  }
+
+  async function decidePlacePhoto(btn) {
+    const card = btn.closest('.card');
+    const id = card.dataset.placePhoto;
+    const act = btn.dataset.pp;
+    const reason = (card.querySelector('[data-f="reason"]') || { value: '' }).value.trim();
+    if (act === 'decline' && !confirm(`Decline this photo${reason ? ` (“${reason}”)` : ''}?\n\nThe person is told, and the photo is deleted.`)) return;
+    if (act === 'hide' && !confirm('Hide this photo? It leaves Gracio at once and the person is told it broke the rules. You can show it again.')) return;
+    card.querySelectorAll('button').forEach((b) => b.disabled = true);
+    try {
+      if (act === 'approve' || act === 'decline') {
+        const gone = await rpc('admin_decide_place_photo', { p_photo_id: id, p_approve: act === 'approve', p_reason: reason });
+        if (gone) await removeFiles([gone]);
+      } else {
+        await rpc('admin_set_photo_status', { p_photo_id: id, p_status: act === 'hide' ? 'removed' : 'approved', p_note: '' });
+      }
+      toast({ approve: 'Approved', decline: 'Declined', hide: 'Hidden', show: 'Showing again' }[act]);
+      card.remove();
+      if (!$('placePhotoList').querySelector('.card')) loadPlacePhotos();
+      refreshPhotoBadge();
+    } catch (e) { card.querySelectorAll('button').forEach((b) => b.disabled = false); toast(e.message); }
+  }
+
   function loadPhotosTab() {
+    loadPlacePhotos();
     loadLeftovers();
     if (isAdmin) loadPhotos(true);
   }
