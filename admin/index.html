@@ -12,7 +12,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-UVnNa0K9bah89LKJrqTiRtvAcPpG3lJxZMr9YffJ08g='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tzBnXDUCJ0XojenuPC5DAdypyRglH7zdadB1bK51hNw='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -55,6 +55,8 @@
   .reasons { margin: var(--space-tight) 0 0; padding-left: var(--space-base); color: var(--ink-soft); }
   .pill { font-size: var(--text-caption); line-height: var(--lh-caption); font-weight: 600; padding: 2px var(--space-tight); border-radius: 999px; background: var(--teal-soft); color: var(--teal); }
   .pill.warn { background: var(--plum-soft); color: var(--plum); }
+  .pill.new { background: var(--plum); color: #fff; }
+  details.fresh { border-color: var(--plum); box-shadow: 0 0 0 2px rgba(57,16,33,.12); }
   .pill.bad { background: transparent; border: 1px solid var(--bad); color: var(--bad); }
   .stars { color: var(--plum); font-weight: 700; }
   button.btn { font: inherit; font-weight: 600; border-radius: 10px; padding: var(--space-tight) var(--space-base); cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
@@ -172,7 +174,7 @@
     <button data-tab="reports">Reports<span id="reportBadge" class="badge hidden"></span></button>
     <button data-tab="comments">Approved reviews</button>
     <button data-tab="declined">Declined reviews</button>
-    <button data-tab="users" class="admin-only hidden">Accounts</button>
+    <button data-tab="users" class="admin-only hidden">Accounts<span id="deletedBadge" class="badge hidden"></span></button>
     <button data-tab="accounts">Suspended</button>
     <button data-tab="suggestions">Suggestions<span id="suggestionBadge" class="badge hidden"></span></button>
     <button data-tab="checkins" class="admin-only hidden">Check-ins<span id="checkinBadge" class="badge hidden"></span></button>
@@ -772,6 +774,9 @@
     refreshPictureBadge();
     refreshPhotoBadge();
     refreshFeedbackBadge();
+    refreshDeletedBadge();
+    // The staff email about a deleted account links here (admin/#users): open Accounts.
+    if (isAdmin && location.hash === '#users') openTab('users');
   }
 
   // ---------- tabs ----------
@@ -1902,20 +1907,38 @@
 
   // Deleted accounts (Dec 2): when, the reason picked and the note, with nothing that says whose account it was.
   const DELETE_REASON = { not_using: "Doesn't use it enough", missing_places: "The places they want aren't here", notifications: 'Too many emails or notifications', privacy: 'Privacy concerns', other_account: 'Has another account', trouble: "Something isn't working", other: 'Something else', none: 'No reason given' };
+  // Deleted accounts this admin has not looked at yet (Dec 4): a count on the Accounts tab. Missing on an older
+  // database: no count, and the card works as before.
+  async function deletedNew() {
+    if (!isAdmin) return { count: 0, since: null, known: false };
+    try { const n = await rpc('admin_account_deletions_new'); return { count: n.count || 0, since: n.since || null, known: true }; } catch { return { count: 0, since: null, known: false }; }
+  }
+  async function refreshDeletedBadge() {
+    const n = await deletedNew();
+    const b = $('deletedBadge');
+    b.textContent = n.count;
+    b.classList.toggle('hidden', !n.count);
+  }
   async function loadDeletedAccounts() {
     const box = $('deletedAccounts');
     if (!box) return;
     try {
+      const fresh = await deletedNew();
+      const isNew = (r) => fresh.known && fresh.count > 0 && (!fresh.since || new Date(r.deleted_at) > new Date(fresh.since));
       const d = await rpc('admin_account_deletions', { p_limit: 100 });
       const reasons = Object.entries(d.by_reason || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="pill">${esc(DELETE_REASON[k] || k)}: ${fmt(n)}</span>`).join(' ');
       const rows = (d.rows || []).map((r) => `
         <div class="row deleted-row">
-          <div><b>${esc(DELETE_REASON[r.reason || 'none'] || r.reason)}</b>${r.note ? `<div class="meta">“${esc(r.note)}”</div>` : ''}
+          <div><b>${esc(DELETE_REASON[r.reason || 'none'] || r.reason)}</b>${isNew(r) ? ' <span class="pill new">New</span>' : ''}${r.note ? `<div class="meta">“${esc(r.note)}”</div>` : ''}
             <div class="meta">${esc(when(r.deleted_at))} · signed in with ${esc(r.sign_in)} · account ${fmt(r.account_days)} day${r.account_days === 1 ? '' : 's'} old · ${fmt(r.reviews)} review${r.reviews === 1 ? '' : 's'}${r.managed_business ? ' · managed a business' : ''}</div></div>
         </div>`).join('');
-      box.innerHTML = `<details class="card"${d.total ? '' : ' hidden'} id="deletedCard"><summary><b>Deleted accounts</b> <span class="meta">${fmt(d.last_7d)} in the last 7 days · ${fmt(d.last_30d)} in 30 days · ${fmt(d.total)} in all</span></summary>
+      // While any are new the card is open and outlined; showing it open counts as looking, so the count clears.
+      box.innerHTML = `<details class="card${fresh.count ? ' fresh' : ''}"${d.total ? '' : ' hidden'}${fresh.count ? ' open' : ''} id="deletedCard"><summary><b>Deleted accounts</b> ${fresh.count ? `<span class="pill new">${fmt(fresh.count)} new</span> ` : ''}<span class="meta">${fmt(d.last_7d)} in the last 7 days · ${fmt(d.last_30d)} in 30 days · ${fmt(d.total)} in all</span></summary>
         <p class="meta">Nothing here says whose account it was: only when, why, and a few facts about the account.</p>
         <p>${reasons}</p>${rows}</details>` + (d.total ? '' : '<p class="meta">No account has been deleted since this record began (Dec 2).</p>');
+      if (fresh.count) {
+        try { await rpc('admin_mark_account_deletions_seen'); setTimeout(() => $('deletedBadge').classList.add('hidden'), 900); } catch {}
+      }
     } catch (e) { box.innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
   }
 
