@@ -1960,6 +1960,8 @@
       // A problem here (or a database from before it) never stops the list.
       const social = {};
       try { for (const x of await rpc('admin_social_counts')) social[x.user_id] = x; } catch {}
+      // Usernames (Dec 4): shown after the name. A database from before them just shows none.
+      try { if (reset || !usernames) { usernames = {}; for (const x of await rpc('admin_usernames')) usernames[x.user_id] = x.username; } } catch { usernames = usernames || {}; }
       const people = (r) => {
         const x = social[r.user_id];
         if (!x) return '';
@@ -1971,7 +1973,7 @@
         <div class="card acct" data-account="${esc(r.user_id)}">
           <div>
             <div class="row">
-              <span class="title">${esc(r.display_name)}</span>
+              <span class="title">${esc(r.display_name)}</span>${usernames[r.user_id] ? ` <span class="meta" data-username>@${esc(usernames[r.user_id])}</span>` : ''}
               ${r.role !== 'member' ? `<span class="pill">${esc(r.role === 'admin' ? 'Admin' : 'Moderator')}</span>` : ''}
               ${r.suspended ? `<span class="pill bad">Suspended${r.suspended_until ? ' until ' + esc(new Date(r.suspended_until).toLocaleDateString()) : ''}</span>` : ''}
               ${r.open_reports ? `<span class="pill warn">${r.open_reports} open report${r.open_reports === 1 ? '' : 's'}</span>` : ''}
@@ -1982,16 +1984,39 @@
           </div>
           <div class="actions">
             <select data-role aria-label="Role for ${esc(r.display_name)}">${['member', 'moderator', 'admin'].map((x) => `<option value="${x}"${x === r.role ? ' selected' : ''}>${x[0].toUpperCase() + x.slice(1)}</option>`).join('')}</select>
-            <button class="btn" data-details>Details</button><button class="btn" data-names>Name history</button><button class="btn" data-history>History</button>${r.role === 'member' && !r.suspended ? '<button class="btn" data-suspend>Suspend</button>' : ''}</div>
+            <button class="btn" data-details>Details</button><button class="btn" data-names>Name history</button>${isAdmin ? '<button class="btn" data-username-set>Username</button>' : ''}<button class="btn" data-history>History</button>${r.role === 'member' && !r.suspended ? '<button class="btn" data-suspend>Suspend</button>' : ''}</div>
         </div>`).join(''));
       list.querySelectorAll('[data-role]:not([data-bound])').forEach((s) => { s.dataset.bound = '1'; s.dataset.was = s.value; s.onchange = () => changeRole(s); });
       list.querySelectorAll('[data-details]:not([data-bound])').forEach((b) => { b.dataset.bound = '1'; b.onclick = () => accountDetails(b); });
       list.querySelectorAll('[data-suspend]:not([data-bound])').forEach((b) => { b.dataset.bound = '1'; b.onclick = () => suspend(b, () => loadUsers(true)); });
       list.querySelectorAll('[data-history]:not([data-bound])').forEach((b) => { b.dataset.bound = '1'; b.onclick = () => accountHistory(b); });
       list.querySelectorAll('[data-names]:not([data-bound])').forEach((b) => { b.dataset.bound = '1'; b.onclick = () => nameHistory(b); });
+      list.querySelectorAll('[data-username-set]:not([data-bound])').forEach((b) => { b.dataset.bound = '1'; b.onclick = () => changeUsername(b); });
       usersOffset += rows.length;
       $('moreUsers').classList.toggle('hidden', rows.length < 50);
     } catch (e) { list.innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
+  }
+
+  // ---------- usernames ----------
+  // Admins can change or clear someone's @username (Dec 4), e.g. one that breaks the rules or pretends to be someone.
+  // Cleared, the person is asked to choose a new one the next time they open the app, and told why in their Inbox.
+  let usernames = null;
+  async function changeUsername(btn) {
+    const card = btn.closest('.card');
+    const id = card.dataset.account;
+    const now = usernames?.[id] || '';
+    const name = prompt(`New username for ${card.querySelector('.title').textContent}${now ? ' (now @' + now + ')' : ''}.\n\nLeave it empty to clear it: they choose a new one next time they open the app.`, now);
+    if (name === null) return;
+    const reason = name.trim() ? '' : prompt('Why? (they see this in their Inbox, after "Gracio reset your username:")', 'it broke Gracio’s rules');
+    if (reason === null) return;
+    btn.disabled = true;
+    try {
+      const r = await rpc('admin_set_username', { p_user: id, p_name: name.trim().replace(/^@+/, ''), p_reason: reason || '' });
+      usernames[id] = r || null;
+      toast(r ? 'Username set to @' + r : 'Username cleared');
+      loadUsers(true);
+    } catch (e) { toast(e.message); }
+    btn.disabled = false;
   }
 
   // ---------- name changes ----------
