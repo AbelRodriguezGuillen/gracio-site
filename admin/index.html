@@ -12,7 +12,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tzBnXDUCJ0XojenuPC5DAdypyRglH7zdadB1bK51hNw='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-U00nkvMs5eU3BBF6SvVxwKakG3kt7hIZTLoFzryZWhI='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -1956,6 +1956,16 @@
     }
     try {
       const rows = await rpc('admin_accounts', { p_search: $('userSearch').value, p_sort: $('userSort').value, p_limit: 50, p_offset: usersOffset });
+      // People on Gracio (Dec 4): followers, following and likes per account. Only accounts that have any are sent.
+      // A problem here (or a database from before it) never stops the list.
+      const social = {};
+      try { for (const x of await rpc('admin_social_counts')) social[x.user_id] = x; } catch {}
+      const people = (r) => {
+        const x = social[r.user_id];
+        if (!x) return '';
+        const n = (v, one, many) => `${fmt(v)} ${v === 1 ? one : many}`;
+        return `<div class="meta" data-social>${n(x.followers, 'follower', 'followers')} · following ${fmt(x.following)} · ${n(x.likes_received, 'like', 'likes')} received · ${n(x.likes_given, 'like', 'likes')} given</div>`;
+      };
       if (reset) list.innerHTML = rows.length ? `<p class="meta">${fmt(rows[0].total)} account${rows[0].total === 1 ? '' : 's'}</p>` : '<div class="empty">No accounts found.</div>';
       list.insertAdjacentHTML('beforeend', rows.map((r) => `
         <div class="card acct" data-account="${esc(r.user_id)}">
@@ -1968,6 +1978,7 @@
             </div>
             <div class="meta">${esc(r.email || 'no email')}${r.sign_in ? ' · ' + esc(r.sign_in) : ''}</div>
             <div class="meta">Joined ${ago(r.joined)} · last signed in ${ago(r.last_sign_in)} · ${fmt(r.reviews)} review${r.reviews === 1 ? '' : 's'} · ${fmt(r.photos)} photo${r.photos === 1 ? '' : 's'}</div>
+            ${people(r)}
           </div>
           <div class="actions">
             <select data-role aria-label="Role for ${esc(r.display_name)}">${['member', 'moderator', 'admin'].map((x) => `<option value="${x}"${x === r.role ? ' selected' : ''}>${x[0].toUpperCase() + x.slice(1)}</option>`).join('')}</select>
