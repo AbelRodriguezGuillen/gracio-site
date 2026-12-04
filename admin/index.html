@@ -12,7 +12,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-U00nkvMs5eU3BBF6SvVxwKakG3kt7hIZTLoFzryZWhI='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-6FxPmxZJieYS4rrUddd10g0wlfTUXErJHA/IwZvgd1E='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -2512,14 +2512,26 @@
     list.innerHTML = '<div class="empty">Loading…</div>';
     try {
       const rows = await rpc('admin_switches');
-      list.innerHTML = rows.map((r) => `
+      // Dec 4: a switch can be on for staff only (to try something before everyone gets it). Offered for People,
+      // and shown for any switch that has it set. A database from before it simply shows no such button.
+      const staff = {};
+      try { for (const x of await rpc('admin_switch_staff')) staff[x.key] = x.staff_only; } catch {}
+      list.innerHTML = rows.map((r) => {
+        const so = staff[r.key] === true, offer = r.key in staff && (r.key === 'people' || so);
+        const state = r.is_on ? 'On' : so ? 'On for staff only' : 'Off';
+        return `
         <div class="card sw" data-key="${esc(r.key)}">
-          <div><b>${esc(r.label)}</b> <span class="state ${r.is_on ? 'on' : 'off'}">${r.is_on ? 'On' : 'Off'}</span>
+          <div><b>${esc(r.label)}</b> <span class="state ${r.is_on || so ? 'on' : 'off'}" data-state>${state}</span>
             <div class="meta">${esc(r.description)}</div>
+            ${offer && !r.is_on ? `<div class="meta">${so ? 'Staff accounts (moderators and admins) see it in the app; nobody else does.' : 'Staff only: only moderator and admin accounts would see it in the app.'}</div>` : ''}
             <div class="meta">Last changed ${when(r.updated_at)}</div></div>
-          <button class="btn ${r.is_on ? 'danger' : 'primary'}" data-turn="${r.is_on ? 'off' : 'on'}">Turn ${r.is_on ? 'off' : 'on'}</button>
-        </div>`).join('');
+          <div class="actions">
+            <button class="btn ${r.is_on ? 'danger' : 'primary'}" data-turn="${r.is_on ? 'off' : 'on'}">Turn ${r.is_on ? 'off' : 'on'}${r.is_on ? '' : ' for everyone'}</button>
+            ${offer && !r.is_on ? `<button class="btn" data-staff="${so ? 'off' : 'on'}">${so ? 'Turn off for staff' : 'Turn on for staff only'}</button>` : ''}
+          </div>
+        </div>`; }).join('');
       list.querySelectorAll('[data-turn]').forEach((b) => b.onclick = () => turnSwitch(b));
+      list.querySelectorAll('[data-staff]').forEach((b) => b.onclick = () => turnStaffOnly(b));
     } catch (e) { list.innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
   }
   async function turnSwitch(btn) {
@@ -2533,6 +2545,21 @@
     try {
       await rpc('admin_set_switch', { p_key: card.dataset.key, p_on: on, p_reason: reason });
       toast(`${label}: ${on ? 'on' : 'off'}`);
+      loadSwitches();
+    } catch (e) { toast(e.message); btn.disabled = false; }
+  }
+
+  async function turnStaffOnly(btn) {
+    const card = btn.closest('.card');
+    const on = btn.dataset.staff === 'on';
+    const label = card.querySelector('b').textContent;
+    if (!confirm(on ? `Turn ${label} on for staff accounts only?\n\nModerators and admins see it in the app. Everyone else sees nothing.` : `Turn ${label} off for staff too?`)) return;
+    const reason = prompt('Why? (Shown in Changes.)', '');
+    if (reason === null) return;
+    btn.disabled = true;
+    try {
+      await rpc('admin_set_switch_staff', { p_key: card.dataset.key, p_staff_only: on, p_reason: reason });
+      toast(`${label}: ${on ? 'on for staff only' : 'off for staff'}`);
       loadSwitches();
     } catch (e) { toast(e.message); btn.disabled = false; }
   }
