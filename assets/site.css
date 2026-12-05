@@ -8,11 +8,11 @@
   font-display: swap;
 }
 :root {
-  --ice: #F5EFE3;       /* warm ivory background */
-  --surface: #FFFCF6;   /* cards */
+  --ice: #F7F6F3;       /* background: B1 "Porcelain" (Dec 5; was warm ivory #F5EFE3) */
+  --surface: #FFFFFF;   /* cards (was #FFFCF6) */
   --ink: #2A1A2E;
   --ink-soft: #54464F;
-  --line: #E4DAC8;
+  --line: #E8E5DF;
   --plum: #391021;      /* buttons */
   --on-plum: #FFFFFF;
   --plum-soft: #EFE3E1;
@@ -197,14 +197,14 @@ body > main { flex: 1 0 auto; width: 100%; }
 }
 .phone-screen .defs { position: absolute; width: 0; height: 0; }
 .ps-top { position: absolute; top: 0; left: 0; right: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 18px 14px 0; }
-.ps-round, .ps-capsule { height: 34px; border-radius: 999px; background: rgba(255, 252, 246, 0.92); color: var(--ink); box-shadow: 0 2px 8px rgba(42, 26, 46, 0.12); display: grid; place-items: center; }
+.ps-round, .ps-capsule { height: 34px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: var(--ink); box-shadow: 0 2px 8px rgba(42, 26, 46, 0.12); display: grid; place-items: center; }
 .ps-round { width: 34px; font: 600 22px/1 var(--sans); padding-bottom: 3px; }
 .ps-capsule { grid-auto-flow: column; gap: 14px; padding: 0 14px; }
 .ps-capsule svg { width: 18px; height: 18px; fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
 .ps-photo { position: relative; height: 150px; background: linear-gradient(135deg, #C9A27A, #8E5B3C 55%, #4E2F25); }
 .ps-dots { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: center; gap: 5px; }
-.ps-dots i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255, 252, 246, 0.55); }
-.ps-dots i:first-child { background: #FFFCF6; }
+.ps-dots i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255, 255, 255, 0.55); }
+.ps-dots i:first-child { background: #FFFFFF; }
 .ps-body { padding: 14px 14px 18px; display: grid; gap: 10px; }
 .ps-name { display: flex; align-items: center; gap: 10px; }
 .ps-pic { width: 34px; height: 34px; border-radius: 8px; background: var(--plum); color: var(--on-plum); display: grid; place-items: center; font: 800 13px/1 var(--sans); letter-spacing: 0.3px; flex: none; }
