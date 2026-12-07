@@ -12,7 +12,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-KX65HFBEj6ZPtcyiO1RtIx/90scKw2suCedwIDYl4P4='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-+ghxFGtbFk4V6gFz5A5/rosUDUJY569ULCifzrUomGs='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -157,6 +157,40 @@
   .details dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-half) var(--space-base); margin: var(--space-tight) 0 0; }
   .details dt { color: var(--muted); }
   .details dd { margin: 0; overflow-wrap: anywhere; }
+  /* Dec 7: App updates (Switches): the newest TestFlight build, the ask to update, and who is on which build */
+  #appRelease { margin-top: var(--space-loose); }
+  .setting { display: flex; align-items: center; justify-content: space-between; gap: var(--space-snug); padding: var(--space-snug) 0; border-bottom: 1px solid var(--line); }
+  .setting label { margin: 0; }
+  .setting .meta { margin-top: 2px; }
+  .setting input.num { flex: none; width: 96px; text-align: right; font-variant-numeric: tabular-nums; }
+  .setting.stack { display: block; }
+  .setting.stack input { margin-top: var(--space-tight); }
+  /* A real switch where the browser has one (Safari's switch attribute); a checkbox elsewhere. */
+  .setting input[type="checkbox"] { flex: none; width: auto; margin: 0; accent-color: var(--teal); }
+  .pill.quiet { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  .builds { width: 100%; border-collapse: collapse; margin-top: var(--space-tight); }
+  .builds th { text-align: left; font-size: var(--text-caption); line-height: var(--lh-caption); font-weight: 600; color: var(--muted); padding: 0 var(--space-snug) var(--space-half) 0; border-bottom: 1px solid var(--line); }
+  .builds td { padding: var(--space-tight) var(--space-snug) var(--space-tight) 0; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
+  .builds tbody tr:last-child td { border-bottom: 0; }
+  .builds .b, .builds .pf, .builds .seen { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .builds .mark { padding-right: 0; text-align: right; }
+  .builds .pill { white-space: nowrap; }
+  /* On a phone each person is three short lines: name and mark, build and phone, when they last opened Gracio. */
+  @media (max-width: 600px) {
+    .builds, .builds tbody { display: block; }
+    .builds thead { display: none; }
+    .builds tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-tight); padding: var(--space-tight) 0; border-bottom: 1px solid var(--line); }
+    .builds tbody tr:last-child { border-bottom: 0; }
+    .builds td { padding: 0; border: 0; }
+    .builds .who { flex: 1 1 0; min-width: 0; }
+    .builds .mark { order: 1; }
+    .builds tr::after { content: ''; order: 2; flex-basis: 100%; }
+    .builds .b, .builds .pf, .builds .seen { order: 3; white-space: normal; margin-top: 2px; color: var(--muted); font-size: var(--text-caption); line-height: var(--lh-caption); }
+    .builds .seen { flex-basis: 100%; }
+    .builds .b::before { content: 'Build '; }
+    .builds .pf::before { content: '· '; }
+    .builds .seen::before { content: 'Last opened '; }
+  }
 </style>
 </head>
 <body>
@@ -546,6 +580,8 @@
       <button class="btn" data-refresh="switches">Refresh</button>
     </div>
     <div id="switchesList"></div>
+    <!-- App updates (Dec 7): ask people on an older TestFlight build to update, and who is on which build -->
+    <div id="appRelease"></div>
   </section>
 
   <section id="tab-metrics" class="hidden">
@@ -695,6 +731,7 @@
     hide('tabs', 'signOut', 'notMod', 'twoStep', 'tab-reviews', 'tab-reports', 'tab-comments', 'tab-declined', 'tab-accounts', 'tab-users', 'tab-suggestions', 'tab-words', 'tab-photos', 'tab-metrics', 'tab-emails', 'tab-security', 'tab-checkins', 'tab-claims', 'tab-replies', 'tab-edits', 'tab-pictures', 'tab-feedback', 'tab-changes', 'tab-switches');
     $('changesList').innerHTML = '';
     $('switchesList').innerHTML = '';
+    $('appRelease').innerHTML = '';
     clearBulk();
     $('checkinsList').innerHTML = '';
     $('claimsList').innerHTML = '';
@@ -780,7 +817,7 @@
   }
 
   // ---------- tabs ----------
-  const loaders = { reviews: loadReviews, reports: loadReports, comments: () => loadComments(true), declined: () => loadDeclined(true), users: () => loadUsers(true), accounts: loadAccounts, suggestions: loadSuggestions, words: loadWords, photos: loadPhotosTab, metrics: loadMetrics, emails: loadEmails, security: loadSecurity, checkins: loadCheckins, claims: loadClaims, replies: loadReplies, edits: loadEdits, pictures: loadPictures, feedback: loadFeedback, changes: () => loadChanges(true), switches: loadSwitches };
+  const loaders = { reviews: loadReviews, reports: loadReports, comments: () => loadComments(true), declined: () => loadDeclined(true), users: () => loadUsers(true), accounts: loadAccounts, suggestions: loadSuggestions, words: loadWords, photos: loadPhotosTab, metrics: loadMetrics, emails: loadEmails, security: loadSecurity, checkins: loadCheckins, claims: loadClaims, replies: loadReplies, edits: loadEdits, pictures: loadPictures, feedback: loadFeedback, changes: () => loadChanges(true), switches: () => { loadSwitches(); loadAppRelease(); } };
   function openTab(name) {
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
     ['reviews', 'reports', 'comments', 'declined', 'users', 'accounts', 'suggestions', 'words', 'photos', 'metrics', 'emails', 'security', 'checkins', 'claims', 'replies', 'edits', 'pictures', 'feedback', 'changes', 'switches'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== name));
@@ -2485,7 +2522,7 @@
     account_suspensions: 'a suspension', user_roles: 'a role', reports: 'a report', profile_photos: 'a profile picture', business_claims: 'a business claim',
     business_members: 'a business owner', business_replies: 'a business reply', place_edits: 'business details', checkins: 'a check-in',
     checkin_blocks: 'a receipt pause', feedback: 'feedback', blocked_words: 'a masked word', search_synonyms: 'a search synonym',
-    profiles: 'an account', app_switches: 'a switch',
+    profiles: 'an account', app_switches: 'a switch', app_release: 'the app update settings',
   };
   const OP_WORDS = { insert: 'added', update: 'changed', delete: 'removed', view: 'opened account details for' };
   let changesOffset = 0;
@@ -2587,6 +2624,93 @@
       toast(`${label}: ${on ? 'on for staff only' : 'off for staff'}`);
       loadSwitches();
     } catch (e) { toast(e.message); btn.disabled = false; }
+  }
+
+  // ---------- App updates (admins, Dec 7): ask people on an older TestFlight build to update ----------
+  // The settings (admin_app_release / admin_set_app_release) and the build each account last opened Gracio with.
+  // The marks follow the saved settings: older than the newest build is asked (while the ask is on); older than
+  // "Require at least build" can't be used until it updates.
+  const PHONE_NAMES = { ios: 'iPhone', android: 'Android', web: 'Browser' };
+  async function loadAppRelease() {
+    const box = $('appRelease');
+    box.innerHTML = '<div class="card"><h3>App updates</h3><div class="meta">Loading…</div></div>';
+    let d;
+    try { d = await rpc('admin_app_release'); }
+    catch (e) {
+      // A database from before the card has no such function yet.
+      const msg = /Could not find the function/i.test(e.message) ? 'Not available yet: the database update for this card isn\'t live.' : e.message;
+      box.innerHTML = `<div class="card"><h3>App updates</h3><div class="error">${esc(msg)}</div></div>`;
+      return;
+    }
+    const s = d?.settings || {};
+    const people = Array.isArray(d?.people) ? d.people : [];
+    const newest = s.newest_build ?? null, least = s.require_build ?? null, ask = !!s.ask;
+    const must = (p) => least !== null && p.build < least;
+    const older = (p) => newest !== null && p.build < newest;
+    const mark = (p) => must(p) ? '<span class="pill bad">Must update</span>'
+      : older(p) ? (ask ? '<span class="pill warn">Will be asked</span>' : '<span class="pill quiet">Would be asked</span>') : '';
+    const n = people.length, nOlder = people.filter(older).length, nMust = people.filter(must).length;
+    const summary = !n ? 'No one has opened a version that reports its build yet.'
+      : newest === null ? 'Set the newest build to see who would be asked.' + (nMust ? ` ${nMust} ${nMust === 1 ? 'person is' : 'people are'} on a build older than ${least} and can't use Gracio until they update.` : '')
+      : !nOlder ? `Everyone is on build ${newest} or newer, so no one ${ask ? 'will' : 'would'} be asked.`
+      : `${nOlder} of ${n} ${n === 1 ? 'person' : 'people'} ${nOlder === 1 ? 'is' : 'are'} on an older build and ${ask ? 'will be asked.' : 'would be asked. Asking is off.'}`
+        + (nMust ? ` ${nMust} of them can't use Gracio until they update.` : '');
+    const row = (p) => `<tr data-person="${esc(p.id)}">
+          <td class="who"><b>${esc(p.name || 'No name')}</b>${p.username ? ` <span class="meta">@${esc(p.username)}</span>` : ''}</td>
+          <td class="b">${esc(p.build)}${p.version && p.version !== '?' ? ` (${esc(p.version)})` : ''}</td>
+          <td class="pf">${esc(PHONE_NAMES[p.platform] || p.platform || '')}</td>
+          <td class="seen">${esc(when(p.seen_at))}</td>
+          <td class="mark">${mark(p)}</td>
+        </tr>`;
+    box.innerHTML = `<div class="card">
+      <h3>App updates</h3>
+      <div class="setting">
+        <div><label for="arNewest">Newest build in TestFlight</label><div class="meta">Set it once TestFlight shows the build ready for testers.</div></div>
+        <input id="arNewest" class="num" inputmode="numeric" autocomplete="off" placeholder="(none)" value="${esc(newest ?? '')}">
+      </div>
+      <div class="setting">
+        <label for="arAsk">Ask people on older builds to update</label>
+        <input id="arAsk" type="checkbox" switch role="switch"${ask ? ' checked' : ''}>
+      </div>
+      <div class="setting">
+        <div><label for="arRequire">Require at least build</label><div class="meta">Older builds can't be used until they update. Leave empty unless an old build would break.</div></div>
+        <input id="arRequire" class="num" inputmode="numeric" autocomplete="off" placeholder="(none)" value="${esc(least ?? '')}">
+      </div>
+      <div class="setting stack">
+        <label for="arLink">TestFlight link</label>
+        <div class="meta">Your public link, like https://testflight.apple.com/join/AbCd1234. Empty: the button opens the TestFlight app.</div>
+        <input id="arLink" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://testflight.apple.com/join/…" value="${esc(s.testflight_url || '')}">
+      </div>
+      <div class="actions" style="align-items:center">
+        <button id="arSave" class="btn primary">Save</button>
+        ${s.updated_at ? `<span class="meta">Last changed ${esc(when(s.updated_at))}</span>` : ''}
+      </div>
+      <div id="arError" class="error" role="alert"></div>
+      <h3 style="margin-top:var(--space-loose)">Who's on which build</h3>
+      <p id="arSummary">${esc(summary)}</p>
+      ${n ? `<table class="builds">
+        <thead><tr><th scope="col">Person</th><th scope="col">Build</th><th scope="col">Phone</th><th scope="col">Last opened</th><th scope="col" aria-label="Asked to update"></th></tr></thead>
+        <tbody>${people.map(row).join('')}</tbody>
+      </table>` : ''}
+    </div>`;
+    $('arSave').onclick = saveAppRelease;
+  }
+  // Sends exactly what is typed: a build number as a number, an empty field as nothing (null).
+  async function saveAppRelease() {
+    const err = $('arError');
+    err.textContent = '';
+    const build = (id) => { const v = $(id).value.trim(); return v === '' ? null : /^\d{1,7}$/.test(v) ? Number(v) : NaN; };
+    const newest = build('arNewest'), least = build('arRequire');
+    if (Number.isNaN(newest)) { err.textContent = 'The newest build is a number like 52.'; return; }
+    if (Number.isNaN(least)) { err.textContent = 'The oldest build allowed is a number like 50.'; return; }
+    const btn = $('arSave');
+    btn.disabled = true;
+    try {
+      await rpc('admin_set_app_release', { p_newest_build: newest, p_ask: $('arAsk').checked, p_require_build: least,
+        p_testflight_url: $('arLink').value.trim() || null, p_reason: null });
+      toast('Saved');
+      loadAppRelease();
+    } catch (e) { err.textContent = e.message; btn.disabled = false; }
   }
 
   // ---------- roles and account details (admins, Nov 25) ----------
