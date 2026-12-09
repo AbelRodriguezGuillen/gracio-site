@@ -29,10 +29,10 @@
 <script src="/assets/menu.js?v=b8f7ded8" defer></script>
 <main class="wrap doc">
 <h1>Privacy policy</h1>
-<p class="date">Effective December 8, 2026 (whether your copy of the app came from the App Store or TestFlight; December 7: who liked a review; the app version you last opened; December 5: notifications about follow requests and likes; what is kept only on your phone; Apple's maps; December 4: usernames, follow requests for private profiles, muting and removing followers; following people and liking reviews; the welcome email; December 3: photos you add to a business without a review; December 2: deleting your account: the reason you may give, the confirmation email and the record we keep; business pictures; December 1: game leaderboards, medals and guest scores; November 29: opening hours you suggest; November 28: backup copies; November 27: app use; November 23: feedback you send; November 20: profile pictures; ads wording; November 19: business owners: claims, replies and business details; verified visits and receipts; earlier: crash and error reports; push notifications, account restrictions; earlier: emails about your reviews and account, Helpful votes, public names, reviewer profiles, photo credits and photo reports)</p>
+<p class="date">Effective December 9, 2026 (tips in the app, through Apple; a review that is only a rating; December 8: whether your copy of the app came from the App Store or TestFlight; December 7: who liked a review; the app version you last opened; December 5: notifications about follow requests and likes; what is kept only on your phone; Apple's maps; December 4: usernames, follow requests for private profiles, muting and removing followers; following people and liking reviews; the welcome email; December 3: photos you add to a business without a review; December 2: deleting your account: the reason you may give, the confirmation email and the record we keep; business pictures; December 1: game leaderboards, medals and guest scores; November 29: opening hours you suggest; November 28: backup copies; November 27: app use; November 23: feedback you send; November 20: profile pictures; ads wording; November 19: business owners: claims, replies and business details; verified visits and receipts; earlier: crash and error reports; push notifications, account restrictions; earlier: emails about your reviews and account, Helpful votes, public names, reviewer profiles, photo credits and photo reports)</p>
 
 <div class="box">
-  <p><strong>The short version.</strong> Gracio collects what it needs to run: your sign-in details, your profile and what you post. Your location is used to sort places by distance and to verify visits, and is not stored. Receipt photos you send to verify a visit are seen only by Gracio staff and deleted 30 days after we check them. Every review is checked before it's posted: people's names are hidden automatically, which means the text of your comment is sent to Anthropic's Claude AI for that check. If you claim a business, Gracio staff use the contact details you give only to confirm you run it. There are no third-party trackers today, and your personal data is never sold. You can delete your account and everything you posted at any time.</p>
+  <p><strong>The short version.</strong> Gracio collects what it needs to run: your sign-in details, your profile and what you post. Your location is used to sort places by distance and to verify visits, and is not stored. Receipt photos you send to verify a visit are seen only by Gracio staff and deleted 30 days after we check them. Every review with words or photos is checked before it's posted: people's names are hidden automatically, which means the text of your comment is sent to Anthropic's Claude AI for that check. If you claim a business, Gracio staff use the contact details you give only to confirm you run it. There are no third-party trackers today, and your personal data is never sold. You can delete your account and everything you posted at any time.</p>
 </div>
 
 <h2>Who we are</h2>
@@ -85,6 +85,9 @@
 <h3>Feedback you send</h3>
 <p>When you use Send feedback in the app's Menu, we get what you wrote, the kind you picked (like "Idea" or "Something's broken"), the screenshot if you add one (signed in only), the app version, your phone's system and version (for example "iOS 26.1"), and where in the app you sent it from. If you're signed in, it's linked to your account so we can reply in your Inbox. Only the Gracio team can see it. A screenshot is deleted when we finish with your message.</p>
 
+<h3>Tips (only if you send one)</h3>
+<p>"Buy Abel a coffee" in the app's Menu lets you send an optional tip. Apple takes the payment through your Apple account, under Apple's own terms and privacy policy. Gracio never sees your name, card or Apple account details: the app only learns from Apple that the tip went through, so it can say thank you. Gracio doesn't keep a record of who tipped or how much, and Apple's reports to us show sales totals, not who paid.</p>
+
 <h2>How we use it</h2>
 <ul>
   <li>To run the app: show places, your reviews and collections, and calculate Gracio scores.</li>
@@ -93,7 +96,7 @@
 </ul>
 
 <h2>How reviews are checked</h2>
-<p>A Gracio moderator approves every review, update and photo before anyone else can see it. Until then, only you can see it, and it doesn't count toward scores. A moderator may leave out photos that break our rules.</p>
+<p>A Gracio moderator approves every review and update that has words or photos, and every photo, before anyone else can see it. A review or update that is only a rating, with no words and no photos, has nothing to check and is posted as soon as you send it. Until a review is approved, only you can see it, and it doesn't count toward scores. A moderator may leave out photos that break our rules.</p>
 <p>When you post, a few things are hidden automatically and shown as ***:</p>
 <ul>
   <li><strong>People's names.</strong> The text of your comment is sent to Claude, an AI service from Anthropic, which finds the names of people in it (staff, customers or anyone else). Names of businesses, brands and dishes stay. Claude also points out anything a moderator should look at, like a threat or someone's personal information. Only the comment text is sent: not your name, email address or location.</li>
@@ -115,7 +118,7 @@
 <ul>
   <li><strong>Supabase</strong>: database, photo storage and sign-in (servers in the United States).</li>
   <li><strong>Anthropic</strong>: Claude, which checks the text of review comments for people's names and possible problems when you post (see "How reviews are checked").</li>
-  <li><strong>Apple</strong> and <strong>Google</strong>: Sign in with Apple and Sign in with Google. On iPhone, Apple also draws the maps; like any map, the area you're looking at is requested from Apple.</li>
+  <li><strong>Apple</strong> and <strong>Google</strong>: Sign in with Apple and Sign in with Google. On iPhone, Apple also draws the maps; like any map, the area you're looking at is requested from Apple. If you send a tip in the app, Apple takes the payment (see "Tips").</li>
   <li><strong>Geoapify</strong>: address search. Finds matching addresses when you add a business (see "Address search"). Address data is from OpenStreetMap contributors.</li>
   <li><strong>Resend</strong>: delivers the emails we send you (see "Messages from Gracio"). It receives your email address, your first name and the message so it can deliver it.</li>
   <li><strong>Expo</strong>: delivers push notifications, if you turn them on, through Apple or Google (see "Push notifications"). It receives your phone's notification address and the short text of the notification. Expo also delivers updates to the app; like any download, that request includes your phone's IP address.</li>
