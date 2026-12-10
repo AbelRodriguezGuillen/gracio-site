@@ -160,7 +160,7 @@
     var matches = function () {
       var text = $('q').value.trim().toLowerCase(), stars = Number($('stars').value), sort = $('sort').value;
       var list = all.filter(function (r) {
-        return (!stars || r.service === stars) && (!text || r.comment.toLowerCase().indexOf(text) !== -1);
+        return (!stars || Math.round(r.service) === stars) && (!text || r.comment.toLowerCase().indexOf(text) !== -1);
       });
       var t = function (r) { return Date.parse(r.date); };
       list.sort(function (a, b) {
