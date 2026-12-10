@@ -12,7 +12,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-oJXbbMbkjkTlaxBKetWBrm093qSeOFd3IyJRCEZHM88='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-meJFbJIYwUtxWqXi3rvi3tET3JvubISOndYCA8t/iKY='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -204,6 +204,48 @@
     .builds .st:empty { display: none; }
     .builds .seen::before { content: 'Last opened '; }
   }
+  /* Dec 10: Automatic checks (the Checks tab): what goes up by itself, what the check looks for, and the list of
+     what went up. Laid out as in docs/mockups/2026-12-10/automatic-checks.html, in this page's own colors. */
+  .ac-how { margin: var(--space-tight) 0 0; padding-left: var(--space-alt20); color: var(--ink-soft); }
+  .ac-how li { margin: var(--space-half) 0; }
+  .ac-count { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: var(--space-tight); margin-top: var(--space-snug); }
+  .ac-count div { background: var(--bg); border-radius: 12px; padding: var(--space-tight) var(--space-snug); }
+  .ac-count b { display: block; font-size: var(--text-title); line-height: var(--lh-title); color: var(--plum); font-variant-numeric: tabular-nums; }
+  .ac-ctl { display: flex; align-items: center; gap: var(--space-tight); flex: none; }
+  .ac-state { font-weight: 700; white-space: nowrap; }
+  .ac-state.on { color: var(--good); }
+  .ac-state.off { color: var(--plum); }
+  .ac-warn { color: var(--bad); font-size: var(--text-caption); line-height: var(--lh-caption); margin-top: 2px; }
+  .ac-group { margin-top: var(--space-base); }
+  .ac-flag { padding: var(--space-snug) 0; border-bottom: 1px solid var(--line); }
+  .ac-flag .top { display: flex; flex-wrap: wrap; gap: var(--space-tight) var(--space-snug); align-items: center; justify-content: space-between; margin-bottom: var(--space-tight); }
+  #autoCard .card > .setting:last-child, #autoCard .card > .ac-flag:last-child { border-bottom: 0; padding-bottom: 0; }
+  /* The box grows with its wording where the browser can do that; elsewhere it stays two lines and scrolls. */
+  .ac-text { display: block; width: 100%; font: inherit; font-size: var(--text-body); line-height: var(--lh-body); color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: var(--space-tight) var(--space-snug); min-height: 44px; resize: vertical; field-sizing: content; }
+  .seg { display: inline-flex; flex-wrap: wrap; gap: var(--space-half); border: 0; margin: 0; padding: 0; min-width: 0; }
+  .seg label { display: inline-flex; align-items: center; min-height: 36px; margin: 0; padding: 0 var(--space-snug); border: 1px solid var(--line); border-radius: 999px; font-weight: 600; cursor: pointer; background: var(--card); color: var(--ink); }
+  .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; padding: 0; }
+  .seg label.hold:has(input:checked) { background: var(--plum); border-color: var(--plum); color: #fff; }
+  @media (prefers-color-scheme: dark) { .seg label.hold:has(input:checked) { color: #17131A; } }
+  .seg label.tell:has(input:checked) { background: var(--teal-soft); border-color: var(--teal); color: var(--teal); }
+  .seg label.ignore:has(input:checked) { background: var(--bg); border-color: var(--muted); color: var(--ink-soft); }
+  .seg label:has(input:focus-visible), .ac-text:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+  .ac-result { margin-top: var(--space-snug); padding: var(--space-snug); border-radius: 12px; background: var(--bg); overflow-wrap: anywhere; }
+  .ac-result .said { white-space: pre-wrap; margin: var(--space-tight) 0; }
+  .ac-item { padding: var(--space-snug) 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-half) var(--space-snug); align-items: start; }
+  .ac-item .actions { margin-top: 0; justify-content: flex-end; }
+  .ac-item .said { margin: var(--space-half) 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-soft); }
+  .ac-item.gone .said { opacity: .6; text-decoration: line-through; }
+  .ac-item img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; display: block; background: var(--line); margin: var(--space-half) 0; cursor: zoom-in; }
+  .held { margin: var(--space-tight) 0; padding: var(--space-tight) var(--space-snug); border-radius: 10px; background: var(--plum-soft); color: var(--plum); overflow-wrap: anywhere; }
+  .held .meta { color: inherit; }
+  .held.checking { background: var(--teal-soft); color: var(--teal); }
+  @media (max-width: 600px) {
+    .setting.ac-row { display: block; }
+    .setting.ac-row .ac-ctl { margin-top: var(--space-tight); }
+    .ac-item { grid-template-columns: minmax(0, 1fr); }
+    .ac-item .actions { justify-content: flex-start; }
+  }
 </style>
 </head>
 <body>
@@ -232,6 +274,7 @@
     <button data-tab="feedback" class="admin-only hidden">Feedback<span id="feedbackBadge" class="badge hidden"></span></button>
     <button data-tab="words">Words</button>
     <button data-tab="photos">Photos<span id="photoBadge" class="badge hidden"></span></button>
+    <button data-tab="checks">Checks</button>
     <button data-tab="metrics">Metrics</button>
     <button data-tab="emails">Emails &amp; push</button>
     <button data-tab="security" class="admin-only hidden">Security<span id="securityBadge" class="badge hidden"></span></button>
@@ -475,7 +518,7 @@
   <!-- Reviews waiting for approval -->
   <section id="tab-reviews" class="hidden">
     <div class="toolbar">
-      <span class="meta">New reviews and updates wait here, oldest first, until you approve them. Names of people are already shown as *** (Claude Haiku finds them); flags are things to look at. The writer gets a message either way.</span>
+      <span class="meta">Reviews and updates that wait for a person, oldest first. One that the automatic check held says why. Names of people are already shown as *** (Claude Haiku finds them); flags are things to look at. The writer gets a message either way.</span>
       <button class="btn" data-refresh="reviews">Refresh</button>
     </div>
     <div id="reviewsList"></div>
@@ -529,7 +572,7 @@
     </div>
     <div class="card">
       <h3>Photos added without a review</h3>
-      <p class="meta" id="placePhotoHelp">People can add photos to a business from its page without writing a review. Each one waits here, oldest first, and shows only after you approve it. Approve a photo that shows the business, its food, products or work. Decline (the person sees your reason) anything that shows someone's face up close, a screenshot, an ad, text with phone numbers or links, or a different place.</p>
+      <p class="meta" id="placePhotoHelp">People can add photos to a business from its page without writing a review. The ones that wait for a person are here, oldest first, and each shows only after you approve it. One that the automatic check held says why. Approve a photo that shows the business, its food, products or work. Decline (the person sees your reason) anything that shows someone's face up close, a screenshot, an ad, text with phone numbers or links, or a different place.</p>
       <div class="toolbar" style="margin-top:8px">
         <select id="placePhotoView" aria-label="Which photos">
           <option value="pending">Waiting</option>
@@ -556,6 +599,27 @@
     </div>
   </section>
 
+  <!-- Checks (Dec 10): the automatic checks' settings (admins) and the list of what went up by itself (all staff) -->
+  <section id="tab-checks" class="hidden">
+    <div class="toolbar">
+      <span class="meta" id="autoIntro">Posts go up by themselves once the automatic check has read them. What the settings hold waits for a person in its own tab, marked "Held for a look" with the reason.</span>
+      <button class="btn" data-refresh="checks">Refresh</button>
+    </div>
+    <div id="autoCard" class="admin-only hidden"></div>
+    <div class="card">
+      <h3>Posted by itself</h3>
+      <p class="meta" id="autoPostedHelp">Everything that went up by itself, newest first, for a look when you have a minute. Keep marks it as looked at. Take down hides it at once and tells the person, as a removal does.</p>
+      <div class="toolbar" id="autoPostedPick" style="margin-top:8px">
+        <select id="autoPostedShow" aria-label="Which posts">
+          <option value="">As the settings say</option>
+          <option value="all">Everything</option>
+          <option value="told">Only what the check told us about</option>
+        </select>
+      </div>
+      <div id="autoPostedList"></div>
+    </div>
+  </section>
+
   <!-- Metrics -->
   <!-- Changes: every staff change, newest first (Nov 25) -->
   <section id="tab-changes" class="hidden">
@@ -570,6 +634,7 @@
         <option value="places,place_submissions,place_edits,business_claims,business_members,business_replies">Businesses</option>
         <option value="checkins">Check-ins</option>
         <option value="app_switches,game_settings,app_release">Switches</option>
+        <option value="auto_checks">Automatic checks</option>
         <option value="feedback,blocked_words,search_synonyms">Feedback and words</option>
       </select>
       <select id="changeDays">
@@ -612,6 +677,8 @@
 </main>
 
 <div id="bulkBar" class="bulkbar hidden"></div>
+<!-- Checks tab: stays in view while the Automatic checks card has changes that aren't saved (the card is long) -->
+<div id="autoBar" class="bulkbar hidden"><span id="autoBarNote" class="unsaved" role="status"></span><button id="autoBarSave" class="btn primary">Save</button><button id="autoBarUndo" class="btn">Undo my changes</button></div>
 <div id="toast" class="toast"></div>
 
 <script>
@@ -627,7 +694,13 @@
   // ---------- helpers ----------
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const when = (t) => t ? new Date(t).toLocaleString([], { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
-  const stars = (n) => n ? `<span class="stars">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>` : '';
+  // A review's main rating can be a tenth, like 3.7 (Dec 10). As in the app (src/lib/rating.ts): the number is
+  // written "4" or "3.7", and the stars and the word follow the nearest whole number, halves up (3.5 → 4, Polite).
+  // The detail ratings stay whole.
+  const rateNum = (n) => { const v = Number(n); return n !== null && n !== '' && Number.isFinite(v) && v > 0 ? String(Math.round(v * 10) / 10) : ''; };
+  const nearWhole = (n) => Math.min(5, Math.max(1, Math.round(Math.round(Number(n) * 10) / 10)));
+  const stars = (n) => { const t = rateNum(n); if (!t) return ''; const w = nearWhole(n); return `<span class="stars" title="${t} of 5">${'★'.repeat(w)}${'☆'.repeat(5 - w)} ${t}</span>`; };
+  const ratingName = (n) => rateNum(n) ? ['Rude', 'Cold', 'Fine', 'Polite', 'Gracious'][nearWhole(n) - 1] : '';
   const show = (...ids) => ids.forEach((i) => $(i).classList.remove('hidden'));
   const hide = (...ids) => ids.forEach((i) => $(i).classList.add('hidden'));
   const toast = (msg) => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2200); };
@@ -741,7 +814,11 @@
 
   $('signOut').onclick = async () => {
     await sb.auth.signOut();
-    hide('tabs', 'signOut', 'notMod', 'twoStep', 'tab-reviews', 'tab-reports', 'tab-comments', 'tab-declined', 'tab-accounts', 'tab-users', 'tab-suggestions', 'tab-words', 'tab-photos', 'tab-metrics', 'tab-emails', 'tab-security', 'tab-checkins', 'tab-claims', 'tab-replies', 'tab-edits', 'tab-pictures', 'tab-feedback', 'tab-changes', 'tab-switches');
+    hide('tabs', 'signOut', 'notMod', 'twoStep', 'tab-reviews', 'tab-reports', 'tab-comments', 'tab-declined', 'tab-accounts', 'tab-users', 'tab-suggestions', 'tab-words', 'tab-photos', 'tab-metrics', 'tab-emails', 'tab-security', 'tab-checkins', 'tab-claims', 'tab-replies', 'tab-edits', 'tab-pictures', 'tab-feedback', 'tab-changes', 'tab-switches', 'tab-checks');
+    $('autoCard').innerHTML = '';
+    $('autoPostedList').innerHTML = '';
+    auto = null;
+    hide('autoBar');
     $('changesList').innerHTML = '';
     $('switchesList').innerHTML = '';
     $('appRelease').innerHTML = '';
@@ -830,11 +907,12 @@
   }
 
   // ---------- tabs ----------
-  const loaders = { reviews: loadReviews, reports: loadReports, comments: () => loadComments(true), declined: () => loadDeclined(true), users: () => loadUsers(true), accounts: loadAccounts, suggestions: loadSuggestions, words: loadWords, photos: loadPhotosTab, metrics: loadMetrics, emails: loadEmails, security: loadSecurity, checkins: loadCheckins, claims: loadClaims, replies: loadReplies, edits: loadEdits, pictures: loadPictures, feedback: loadFeedback, changes: () => loadChanges(true), switches: () => { loadSwitches(); loadAppRelease(); } };
+  const loaders = { reviews: loadReviews, reports: loadReports, comments: () => loadComments(true), declined: () => loadDeclined(true), users: () => loadUsers(true), accounts: loadAccounts, suggestions: loadSuggestions, words: loadWords, photos: loadPhotosTab, metrics: loadMetrics, emails: loadEmails, security: loadSecurity, checkins: loadCheckins, claims: loadClaims, replies: loadReplies, edits: loadEdits, pictures: loadPictures, feedback: loadFeedback, changes: () => loadChanges(true), switches: () => { loadSwitches(); loadAppRelease(); }, checks: () => { if (!autoChanged()) loadAutoCard(); loadAutoPosted(); } }; // (changes not saved yet on the card are kept)
   function openTab(name) {
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-    ['reviews', 'reports', 'comments', 'declined', 'users', 'accounts', 'suggestions', 'words', 'photos', 'metrics', 'emails', 'security', 'checkins', 'claims', 'replies', 'edits', 'pictures', 'feedback', 'changes', 'switches'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== name));
+    ['reviews', 'reports', 'comments', 'declined', 'users', 'accounts', 'suggestions', 'words', 'photos', 'metrics', 'emails', 'security', 'checkins', 'claims', 'replies', 'edits', 'pictures', 'feedback', 'changes', 'switches', 'checks'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== name));
     clearBulk();
+    $('autoBar').classList.toggle('hidden', !(name === 'checks' && autoChanged())); // the Checks tab's "not saved yet" bar
     loaders[name]();
   }
   document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => openTab(b.dataset.tab));
@@ -847,6 +925,7 @@
   $('editView').onchange = loadEdits;
   $('pictureView').onchange = loadPictures;
   $('placePhotoView').onchange = loadPlacePhotos;
+  $('autoPostedShow').onchange = loadAutoPosted;
   $('feedbackStatus').onchange = loadFeedback;
   $('feedbackKind').onchange = loadFeedback;
   $('suggestionStatus').onchange = loadSuggestions;
@@ -890,7 +969,34 @@
     threat: 'Threat', harassment: 'Harassment', hate: 'Hate', sexual: 'Sexual', spam: 'Spam or ad',
     personal_info: 'Personal info', serious_accusation: 'Serious accusation', not_a_review: 'Not a review',
   };
-  const RATING_NAMES = ['Rude', 'Cold', 'Fine', 'Polite', 'Gracious'];
+  // Every flag an automatic check can raise, by the name the Checks tab gives it (the same names as the database's
+  // auto_check_flag_list(); the card replaces them with the server's own when an admin opens it).
+  const AUTO_FLAGS = {
+    threat: 'Threat', harassment: 'Harassment', hate: 'Hate', sexual: 'Sexual', spam: 'Spam or promotion', personal_info: 'Private details',
+    serious_accusation: 'Serious accusation', not_a_review: 'Not a review', retaliation: 'Pressure or retaliation', off_topic: 'Off topic',
+    nudity: 'Nudity or sexual', violence: 'Violence or gore', hate_symbol: 'Hate symbols', private_details: 'Private documents or details',
+    ad: 'Ads or spam', not_the_place: 'Not about the place',
+  };
+  const autoFlag = (f) => (Object.prototype.hasOwnProperty.call(AUTO_FLAGS, f) ? AUTO_FLAGS[f] : String(f));
+  const listOf = (v) => (Array.isArray(v) ? v : []);
+  // Why a waiting post waits (Dec 10): the automatic check's reason for each one, joined to a queue's rows by kind
+  // and id. A database from before automatic checks has no such function: the queues then show as they always did.
+  async function heldReasons() {
+    try { return new Map(listOf(await rpc('admin_held_reasons')).map((h) => [h.kind + ':' + h.target_id, h])); }
+    catch { return new Map(); }
+  }
+  // kind: review (a review entry), place_photo, profile_photo, reply, edit, suggestion.
+  const heldLine = (held, kind, id) => {
+    const h = held.get(kind + ':' + id);
+    if (!h) return '';
+    if (h.outcome === 'checking') return `<div class="held checking" data-held="checking"><b>Being checked now.</b> The automatic check is looking at its photos. Nobody needs to do anything yet: it goes up by itself, or stays here with the reason.</div>`;
+    // For the reason "flag" the words already are the flags' names; any other reason lists what was found beside it.
+    const told = listOf(h.told), flags = h.reason === 'flag' ? [] : listOf(h.flags);
+    return `<div class="held" data-held="${esc(h.reason || '')}"><b>Held for a look: ${esc(h.reason_words || 'no reason given')}</b>
+      ${flags.length ? `<div class="meta">Flags found: ${flags.map((f) => esc(autoFlag(f))).join(', ')}</div>` : ''}
+      ${told.length ? `<div class="meta">The check also noted: ${told.map((f) => esc(autoFlag(f))).join(', ')}</div>` : ''}
+      ${h.note ? `<div class="meta">The check said: ${esc(h.note)}</div>` : ''}</div>`;
+  };
   const PHOTO_TYPES = { food: 'Food', drinks: 'Drinks', menu: 'Menu', products: 'Products', prices: 'Prices', result: 'Results',
     rooms: 'Rooms', equipment: 'Equipment', inside: 'Inside', outside: 'Outside', other: 'Other' };
 
@@ -900,6 +1006,7 @@
     try {
       const rows = await rpc('admin_review_queue', { p_limit: 100 });
       if (!rows.length) { list.innerHTML = '<div class="empty">No reviews waiting. All caught up.</div>'; return; }
+      const held = await heldReasons();
       const urls = await photoUrls(rows.flatMap((r) => (r.photos || []).map((p) => p.path)));
       list.innerHTML = rows.map((r) => {
         const masked = r.original_comment !== r.comment;
@@ -916,7 +1023,8 @@
             ${r.names_checked ? '' : '<span class="pill bad">Names not checked</span>'}
           </div>
           ${r.pending_business ? `<div class="meta">Business: ${r.business_status === 'declined' ? 'declined' : 'pending approval'} · Review: waiting for moderation. Approving the review doesn't publish it; it goes up only once the business is added.</div>` : ''}
-          <div class="meta">${esc(r.author_name)} · ${when(r.created_at)} · ${stars(r.service)} ${esc(RATING_NAMES[r.service - 1] || '')}${details ? ' · ' + details : ''}</div>
+          ${heldLine(held, 'review', r.entry_id)}
+          <div class="meta">${esc(r.author_name)} · ${when(r.created_at)} · ${stars(r.service)} ${esc(ratingName(r.service))}${details ? ' · ' + details : ''}</div>
           ${r.comment ? `<div class="comment">${esc(r.comment)}</div>` : '<div class="meta" style="margin:8px 0">No comment, just a rating.</div>'}
           ${(r.photos || []).length ? `<div class="photos">${r.photos.map((p, i) => `
             <figure>
@@ -1441,6 +1549,7 @@
       if (view === 'waiting') refreshPictureBadge();
       if (!rows.length) { list.innerHTML = `<div class="empty">${view === 'waiting' ? 'No pictures waiting.' : 'No profile pictures yet.'}</div>`; return; }
       const urls = await pictureLinks(rows.flatMap((r) => [r.path, r.current_path]));
+      const held = view === 'waiting' ? await heldReasons() : new Map();
       list.innerHTML = rows.map((r) => view === 'waiting' ? `<div class="card" data-picture="${esc(r.id)}">
           <div class="row">
             <span class="title">${esc(r.public_name || 'Someone')}</span>
@@ -1448,6 +1557,7 @@
             ${r.declined_recently ? `<span class="pill warn">${esc(String(r.declined_recently))} declined in 90 days</span>` : ''}
             ${r.same_file_elsewhere ? `<span class="pill bad">Same picture used by ${esc(String(r.same_file_elsewhere))} other account${r.same_file_elsewhere === 1 ? '' : 's'}</span>` : ''}
           </div>
+          ${heldLine(held, 'profile_photo', r.id)}
           <div class="row" style="gap:24px;align-items:flex-start;margin:8px 0">
             <div><div class="meta">New</div>${pictureImg(urls[r.path], 'New picture')}</div>
             <div><div class="meta">Shown now</div>${pictureImg(urls[r.current_path], 'Current picture')}</div>
@@ -1605,7 +1715,8 @@
     return `${h % 12 === 0 ? 12 : h % 12}${min === '00' ? '' : ':' + min} ${h < 12 ? 'AM' : 'PM'}`;
   }
   const DAY_LONG = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
-  const dayHours = (h, d) => (h[d] || []).length ? h[d].map((r) => `${clock12(r.open)} – ${clock12(r.close)}`).join(', ') : 'Closed';
+  // A day can be unknown (null, Dec 9): never shown as closed.
+  const dayHours = (h, d) => h[d] === null ? 'Hours not available' : (h[d] || []).length ? h[d].map((r) => `${clock12(r.open)} – ${clock12(r.close)}`).join(', ') : 'Closed';
   function hoursText(h) {
     if (!h) return '(none)';
     const days = Object.keys(DAY_SHORT).map((d) => `${DAY_SHORT[d]} ${dayHours(h, d)}`);
@@ -1630,6 +1741,7 @@
       const open = view === 'open';
       if (open) refreshEditBadge();
       if (!rows.length) { list.innerHTML = `<div class="empty">${open ? 'No changes waiting.' : 'No decided changes yet.'}</div>`; return; }
+      const held = open ? await heldReasons() : new Map();
       list.innerHTML = rows.map((r) => `<div class="card" data-edit="${esc(r.id)}">
           <div class="row">
             <span class="title">${esc(r.place_name)}</span>
@@ -1637,6 +1749,7 @@
             ${r.source === 'member' ? '<span class="pill">From a member</span>' : ''}
             ${open ? '' : `<span class="pill ${r.status === 'approved' ? '' : 'warn'}">${r.status === 'approved' ? 'Approved' : 'Declined'}</span>`}
           </div>
+          ${heldLine(held, 'edit', r.id)}
           <div class="meta">${esc(r.address || '')} · from ${esc(r.owner_name || (r.source === 'member' ? 'a member' : 'the owner'))} · ${esc(r.owner_email || 'no email')} · sent ${when(r.submitted_at)}${r.decided_at ? ' · decided ' + when(r.decided_at) : ''}</div>
           <dl class="claim-facts edit-diff">
             ${Object.keys(r.changes || {}).map((k) => `<dt>${esc(EDIT_FIELDS[k] || k)}</dt><dd>${k === 'picture' ? bizPictureDiff(r) : k === 'hours' ? `<div class="hours-pair"><div class="was"><div class="hours-head">Was</div>${hoursTable((r.previous || {})[k])}</div><div class="now"><div class="hours-head">New</div>${hoursTable(r.changes[k])}</div></div>` : `<div class="was">Was: ${esc(fieldText(k, (r.previous || {})[k]))}</div><div class="now">New: ${esc(fieldText(k, r.changes[k]))}</div>`}${k === 'website' && r.changes[k] && /^https?:\/\//i.test(r.changes[k]) ? `<a href="${esc(r.changes[k])}" target="_blank" rel="noopener noreferrer nofollow">Open the website</a>` : ''}</dd>`).join('')}
@@ -1714,14 +1827,16 @@
       const open = view === 'open';
       if (open) refreshReplyBadge();
       if (!rows.length) { list.innerHTML = `<div class="empty">${open ? 'No replies waiting.' : 'No decided replies yet.'}</div>`; return; }
+      const held = open ? await heldReasons() : new Map();
       list.innerHTML = rows.map((r) => `<div class="card" data-reply="${esc(r.id)}">
           <div class="row">
             <span class="title">${esc(r.place_name)}</span>
             ${r.town ? `<span class="meta">${esc(r.town)}</span>` : ''}
             ${open ? '' : `<span class="pill ${r.status === 'approved' ? '' : 'warn'}">${esc(REPLY_STATUS[r.status] || r.status)}</span>`}
           </div>
+          ${heldLine(held, 'reply', r.id)}
           <div class="reply-review">
-            <div class="meta">${esc(r.reviewer)}'s review · ${esc(String(r.review_service ?? '?'))} of 5</div>
+            <div class="meta">${esc(r.reviewer)}'s review · ${esc(rateNum(r.review_service) || '?')} of 5${ratingName(r.review_service) ? ' · ' + esc(ratingName(r.review_service)) : ''}</div>
             <div class="said">${esc(r.review_comment || '(no comment)')}</div>
           </div>
           <div class="meta">Reply from ${esc(r.owner_name || 'the owner')} · ${esc(r.owner_email || 'no email')} · sent ${when(r.submitted_at)}${r.decided_at ? ' · decided ' + when(r.decided_at) : ''}</div>
@@ -2187,8 +2302,10 @@
       if (view === 'pending') refreshPhotoBadge();
       if (!rows.length) { list.innerHTML = `<div class="empty">${view === 'pending' ? 'No photos waiting.' : view === 'approved' ? 'No approved photos yet.' : 'No hidden photos.'}</div>`; return; }
       const urls = await photoUrls(rows.map((r) => r.path));
+      const held = view === 'pending' ? await heldReasons() : new Map();
       list.innerHTML = rows.map((r) => `<div class="card" data-place-photo="${esc(r.photo_id)}">
           <div class="row"><span class="title">${esc(r.place_name)}</span>${r.place_town ? `<span class="meta">${esc(r.place_town)}</span>` : ''}</div>
+          ${heldLine(held, 'place_photo', r.photo_id)}
           <div class="meta">Added by ${esc(r.author_name)} · ${when(r.created_at)} · ${esc(PHOTO_TYPES[r.tag] || r.tag || '')}${r.width && r.height ? ` · ${fmt(r.width)} × ${fmt(r.height)}` : ''}</div>
           <div class="photos"><figure>${urls.get(r.path) ? `<a href="${esc(urls.get(r.path))}" target="_blank" rel="noopener"><img src="${esc(urls.get(r.path))}" alt="Photo of ${esc(r.place_name)}"></a>` : '<div class="meta">Couldn’t load</div>'}</figure></div>
           ${view === 'pending' ? `
@@ -2358,6 +2475,7 @@
     try {
       const rows = await rpc('admin_suggestions', { p_status: status, p_limit: 100 });
       if (!rows.length) { list.innerHTML = `<div class="empty">No ${status === 'pending' ? 'suggestions waiting' : status + ' suggestions'}.</div>`; return; }
+      const held = status === 'pending' ? await heldReasons() : new Map();
       list.innerHTML = rows.map((r) => {
         const place = [r.town, [r.state, r.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
         const where = [r.address, place].filter(Boolean).join(', ');
@@ -2381,6 +2499,7 @@
           </div>
           <div class="title" style="margin-top:8px">${esc(r.name)}</div>
           <div class="meta">${esc(where)}${r.phone ? ' · ' + esc(fmtPhone(r.phone)) : ''}</div>
+          ${heldLine(held, 'suggestion', r.id)}
           ${r.report_count ? `<div class="meta" style="color:var(--bad);font-weight:600;margin-top:6px">⚑ ${r.report_count} ${r.report_count === 1 ? 'report' : 'reports'}${r.report_count >= 2 ? ' · review recommended' : ''}</div>
           ${(r.report_reasons || []).map((x) => `<div class="comment">${esc(x)}</div>`).join('')}
           <div class="meta">Check the reports before approving or declining. Reports never hide a suggestion by themselves.</div>` : ''}
@@ -2427,7 +2546,7 @@
     try {
       const rows = await rpc('admin_suggestion_reviews', { p_id: id });
       const label = { pending: 'Waiting in Reviews', approved: 'Approved', declined: 'Declined' };
-      box.innerHTML = rows.length ? rows.map((x) => `<div class="comment">${stars(x.service)} ${esc(RATING_NAMES[x.service - 1] || '')} · ${esc(x.author_name)} · ${when(x.created_at)} · <b>${esc(label[x.entry_status] || x.entry_status)}</b>${x.published ? ' · public' : ' · not public'}${x.comment ? '<br>“' + esc(x.comment) + '”' : ''}</div>`).join('') : '<div class="meta">No reviews.</div>';
+      box.innerHTML = rows.length ? rows.map((x) => `<div class="comment">${stars(x.service)} ${esc(ratingName(x.service))} · ${esc(x.author_name)} · ${when(x.created_at)} · <b>${esc(label[x.entry_status] || x.entry_status)}</b>${x.published ? ' · public' : ' · not public'}${x.comment ? '<br>“' + esc(x.comment) + '”' : ''}</div>`).join('') : '<div class="meta">No reviews.</div>';
     } catch (e) { box.innerHTML = `<div class="meta">${esc(e.message)}</div>`; }
   }
 
@@ -2536,6 +2655,7 @@
     business_members: 'a business owner', business_replies: 'a business reply', place_edits: 'business details', checkins: 'a check-in',
     checkin_blocks: 'a receipt pause', feedback: 'feedback', blocked_words: 'a masked word', search_synonyms: 'a search synonym',
     profiles: 'an account', app_switches: 'a switch', app_release: 'the app update settings', game_settings: 'the games\' speed',
+    auto_checks: 'the automatic checks\' settings',
   };
   const OP_WORDS = { insert: 'added', update: 'changed', delete: 'removed', view: 'opened account details for' };
   let changesOffset = 0;
@@ -2763,6 +2883,424 @@
       toast('Saved');
       loadAppRelease();
     } catch (e) { err.textContent = e.message; btn.disabled = false; }
+  }
+
+  // ---------- Automatic checks (Dec 10): the Checks tab ----------
+  // The card (admins only): admin_auto_checks() gives the settings, the starting ones, each number's range, every
+  // flag with its name, and today's counts. Nothing on the card counts until Save, which sends the WHOLE settings
+  // document to admin_set_auto_checks(); when the server refuses, its sentence is shown as it wrote it. Business
+  // claims and receipts always stay with a moderator: they are shown, with no switch.
+  // The list (all staff): admin_auto_posted(), what went up by itself; Keep and Take down.
+  // Laid out as Abel's mockup, docs/mockups/2026-12-10/automatic-checks.html; the shapes are in
+  // docs/build-notes/automatic-checks.md.
+  const AUTO_KINDS = [
+    ['reviews', 'Reviews and updates', 'The words are checked and names of people are hidden as ***. Photos sent with a review are checked too.'],
+    ['photos', 'Review photos, photos of a business, an owner\'s business picture', 'Each photo is checked before it shows.'],
+    ['profile_pictures', 'Profile pictures', 'Checked like other photos.'],
+    ['replies', 'Owner replies', 'The reply check: the words flags below plus two of its own.'],
+    ['details', 'Owner detail changes', 'The description is checked; phone, website and hours must be in the right form; a picture is checked as a photo.'],
+    ['member_hours', 'Hours suggested by members', 'Format rules only: there are no words to read. They never replace hours the owner set.'],
+    ['new_businesses', 'New business suggestions', 'The name and address are checked. One goes up only with an exact pin and no possible duplicate.', 'The check reads what was typed. It can\'t tell whether the place exists.'],
+  ];
+  const AUTO_LOCKED = [
+    ['claims', 'Business claims', 'The check can\'t prove someone runs the business.'],
+    ['receipts', 'Receipts for Verified', 'The check can\'t tell a real receipt from a made-up one.'],
+  ];
+  const AUTO_GROUPS = { words: 'Words in reviews and updates', replies: 'Owner replies: the flags above except "Not a review", worded for a business answering a customer, plus', photos: 'Photos' };
+  const AUTO_ACTIONS = { hold: 'Hold for me', tell: 'Post and tell me', ignore: 'Ignore' };
+  const AUTO_PEOPLE = [
+    ['hold_reported_before', 'Hold posts from accounts that were reported or suspended before', 'A report that a moderator upheld, or any suspension.'],
+    ['hold_first_post', 'Hold the first post of a brand-new account', 'Until something of theirs has been approved; after that, the normal rules.'],
+  ];
+  const AUTO_NUMBERS = [
+    ['checks_a_day', 'Checks a day', 'Words and photos share it. When it\'s reached, posts wait for a person. It starts again at midnight UTC (7 PM in New York in winter).'],
+    ['at_once', 'Photos checked at the same moment', 'More is quicker when many photos arrive together.'],
+    ['give_up_after_seconds', 'Give up after (seconds)', 'How long a check waits for Claude. After that the post waits for a person.'],
+  ];
+  const AUTO_KIND_NAMES = { review: 'Review', place_photo: 'Photo', profile_photo: 'Profile picture', reply: 'Owner reply', edit: 'Business details', suggestion: 'New business' };
+  // The page can be published before the database has the automatic checks. Until then the card and the list say
+  // this one line (it is not an error), and every other tab works as it did.
+  const AUTO_NOT_LIVE = 'Automatic checks are not switched on yet.';
+  const autoMissing = (e) => /Could not find the function/i.test(e.message);
+  // What only makes sense once the checks run: the tab's opening line, the list's own help and its picker.
+  const autoLive = (on) => ['autoIntro', 'autoPostedHelp', 'autoPostedPick'].forEach((id) => $(id).classList.toggle('hidden', !on));
+  const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const copyOf = (o) => JSON.parse(JSON.stringify(o));
+  // The same settings read the same, whatever order their names arrive in.
+  const canon = (v) => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
+    : isObj(v) ? '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v ?? null);
+  const count = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0).toLocaleString();
+  let auto = null; // { saved, draft, defaults, limits, flags, info }: the card's settings as saved and as edited
+  const autoChanged = () => !!auto && canon(auto.draft) !== canon(auto.saved);
+
+  async function loadAutoCard() {
+    const box = $('autoCard');
+    if (!isAdmin) { box.innerHTML = ''; auto = null; return; }
+    box.innerHTML = '<div class="card"><h3>Automatic checks</h3><div class="meta">Loading…</div></div>';
+    const fail = (msg) => { auto = null; box.innerHTML = `<div class="card"><h3>Automatic checks</h3><div class="error">${esc(msg)}</div></div>`; autoUnsaved(); };
+    let d;
+    try { d = await rpc('admin_auto_checks'); }
+    catch (e) {
+      if (!autoMissing(e)) return fail(e.message);
+      auto = null; box.innerHTML = `<div class="card"><h3>Automatic checks</h3><div class="meta" data-not-live>${AUTO_NOT_LIVE}</div></div>`; autoUnsaved();
+      return;
+    }
+    const s = isObj(d) ? d.settings : null;
+    if (!isObj(s) || !['goes_up_by_itself', 'flags', 'people', 'when_check_cannot_run', 'after_it_posts'].every((k) => isObj(s[k]))) return fail('The settings did not arrive in the expected shape.');
+    const flags = listOf(d.flags).filter((f) => isObj(f) && typeof f.flag === 'string' && isObj(s.flags[f.group]) && isObj(s.flags[f.group][f.flag]));
+    for (const f of flags) if (typeof f.label === 'string' && Object.prototype.hasOwnProperty.call(AUTO_FLAGS, f.flag)) AUTO_FLAGS[f.flag] = f.label;
+    auto = { saved: copyOf(s), draft: copyOf(s), defaults: isObj(d.defaults) ? copyOf(d.defaults) : null, limits: isObj(d.limits) ? d.limits : {}, flags, info: d };
+    drawAutoCard();
+  }
+
+  // Today's numbers. Words and photos share the day's count.
+  const autoToday = () => {
+    const today = isObj(auto.info.today) ? auto.info.today : {}, waiting = isObj(auto.info.waiting) ? auto.info.waiting : {};
+    return `<div class="ac-count" id="acToday">
+        <div><b>${count(today.checks)}</b> <span class="meta">checks today, of ${count(auto.saved.when_check_cannot_run.checks_a_day)}</span></div>
+        <div><b>${count(today.not_checked)}</b> <span class="meta">not checked today (they wait for a person)</span></div>
+        <div><b>${count(waiting.photos)}</b> <span class="meta">photos being checked now</span></div>
+        <div><b>${count(waiting.posts)}</b> <span class="meta">posts waiting on their photos</span></div>
+      </div>`;
+  };
+
+  function drawAutoCard() {
+    const box = $('autoCard'), s = auto.draft, lim = auto.limits, d = auto.info;
+    // What was typed outside the settings stays when the card is drawn again.
+    const typed = { reason: $('acReason') ? $('acReason').value : '', kind: $('acTryKind') ? $('acTryKind').value : 'review', text: $('acTryText') ? $('acTryText').value : '', out: $('acTryOut') ? $('acTryOut').innerHTML : '' };
+    const sw = (attr, on, onText, offText) => `<span class="ac-ctl"><span class="ac-state ${on ? 'on' : 'off'}" data-on="${esc(onText)}" data-off="${esc(offText)}">${esc(on ? onText : offText)}</span><input type="checkbox" switch role="switch" ${attr}${on ? ' checked' : ''}></span>`;
+    const range = (k) => (isObj(lim[k]) ? lim[k] : {});
+    const fromTo = (k) => (isObj(lim[k]) ? `From ${count(lim[k].min)} to ${count(lim[k].max)}.` : '');
+    const numAttrs = (k) => ['min', 'max', 'step'].map((a) => (Number.isFinite(Number(range(k)[a])) ? ` ${a}="${Number(range(k)[a])}"` : '')).join('');
+    const numValue = (v) => (Number.isFinite(Number(v)) && v !== null ? Number(v) : '');
+    const flagRow = (f, i) => {
+      const v = s.flags[f.group][f.flag], name = typeof f.label === 'string' ? f.label : f.flag;
+      return `<div class="ac-flag" data-flag="${i}">
+        <div class="top"><b id="acl-${i}">${esc(name)}</b>
+          <fieldset class="seg" aria-labelledby="acl-${i}">${Object.keys(AUTO_ACTIONS).map((a) => `<label class="${a}"><input type="radio" name="acf-${i}" value="${a}"${v.action === a ? ' checked' : ''}><span>${AUTO_ACTIONS[a]}</span></label>`).join('')}</fieldset></div>
+        <textarea class="ac-text" rows="2" maxlength="300" aria-label="What ${esc(name)} means, as the check reads it">${esc(v.instruction)}</textarea>
+      </div>`;
+    };
+    box.innerHTML = `
+    <div class="card">
+      <h3>Automatic checks</h3>
+      <p>Posts go up by themselves once the check has read them. Only what you choose below waits for a person.</p>
+      <ol class="ac-how">
+        <li>When something is posted, Claude (the Haiku model) reads the words, or looks at the photo, and answers with a list of flags from "What the check looks for", plus any people's names.</li>
+        <li>These settings decide what each flag does: hold the post for a person, post it and tell staff, or ignore it.</li>
+        <li>The settings live in the database. Saving here changes them, and the next post follows them.</li>
+      </ol>
+      ${autoToday()}
+    </div>
+    <div class="card" id="acKinds">
+      <h3>What goes up by itself</h3>
+      <p class="meta">"Waits for me" means that kind always waits for a person, whatever the check says.</p>
+      ${AUTO_KINDS.map(([k, t, about, warn]) => `<div class="setting ac-row">
+        <div><label for="ack-${k}">${esc(t)}</label><div class="meta">${esc(about)}</div>${warn ? `<div class="ac-warn${s.goes_up_by_itself[k] ? '' : ' hidden'}" data-warn="${k}">${esc(warn)}</div>` : ''}</div>
+        ${sw(`id="ack-${k}" data-kind="${k}"`, s.goes_up_by_itself[k] === true, 'Goes up by itself', 'Waits for me')}
+      </div>`).join('')}
+      ${AUTO_LOCKED.map(([k, t, why]) => `<div class="setting ac-row" data-locked="${k}">
+        <div><b>${esc(t)}</b><div class="meta">${esc(why)}</div></div>
+        <span class="pill quiet">Always a moderator</span>
+      </div>`).join('')}
+    </div>
+    <div class="card" id="acFlags">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">What the check looks for</h3><button class="btn" id="acWords"${auto.defaults ? '' : ' disabled'}>Put back the starting wording</button></div>
+      <p class="meta">The wording under each flag is the instruction the check follows: change it and you change what gets caught. One line, 3 to 300 characters. People's names are always hidden as ***.</p>
+      ${['words', 'replies', 'photos'].map((g) => { const rows = auto.flags.map((f, i) => (f.group === g ? flagRow(f, i) : '')).join(''); return rows ? `<h3 class="ac-group">${esc(AUTO_GROUPS[g])}</h3>${rows}` : ''; }).join('')}
+    </div>
+    <div class="card" id="acPeople">
+      <h3>People</h3>
+      ${AUTO_PEOPLE.map(([k, t, about]) => `<div class="setting ac-row">
+        <div><label for="acp-${k}">${esc(t)}</label><div class="meta">${esc(about)}</div></div>
+        ${sw(`id="acp-${k}" data-person="${k}"`, s.people[k] === true, 'Holds', 'Off')}
+      </div>`).join('')}
+    </div>
+    <div class="card" id="acCannot">
+      <h3>If the check can't run</h3>
+      <p class="meta">Claude is down or slow, too many photos arrive at the same moment, or today's limit is used up.</p>
+      <div class="setting ac-row"><div><b>The post waits for a person</b><div class="meta">Marked "the check could not run". Nothing goes up without being checked.</div></div><span class="pill quiet">Always on</span></div>
+      ${AUTO_NUMBERS.map(([k, t, about]) => `<div class="setting">
+        <div><label for="acn-${k}">${esc(t)}</label><div class="meta">${esc(about)} ${esc(fromTo(k))}</div></div>
+        <input id="acn-${k}" class="num" type="number" inputmode="numeric" autocomplete="off" data-num="${k}"${numAttrs(k)} value="${esc(numValue(s.when_check_cannot_run[k]))}">
+      </div>`).join('')}
+    </div>
+    <div class="card" id="acAfter">
+      <h3>After it posts</h3>
+      <p class="meta">What went up by itself is listed under "Posted by itself" below, for a look when you have a minute.</p>
+      <div class="setting ac-row"><div><b id="acShowLabel">The list shows</b><div class="meta">When the list is set to "As the settings say".</div></div>
+        <fieldset class="seg" aria-labelledby="acShowLabel">${[['everything', 'Everything'], ['told', 'Only what it told me about']].map(([v, t]) => `<label class="tell"><input type="radio" name="acShow" value="${v}"${s.after_it_posts.show === v ? ' checked' : ''}><span>${t}</span></label>`).join('')}</fieldset></div>
+      <div class="setting">
+        <div><label for="acDays">Days the list goes back</label><div class="meta">${esc(fromTo('days'))}</div></div>
+        <input id="acDays" class="num" type="number" inputmode="numeric" autocomplete="off"${numAttrs('days')} value="${esc(numValue(s.after_it_posts.days))}">
+      </div>
+      <div class="setting ac-row">
+        <div><label for="acEmail">Email me a list each day</label><div class="meta">To staff: what went up by itself that day. No email on a day when nothing did.</div></div>
+        ${sw('id="acEmail"', s.after_it_posts.email_me_a_list_each_day === true, 'On', 'Off')}
+      </div>
+    </div>
+    <div class="card" id="acSaveCard">
+      <h3>Save</h3>
+      <p class="meta">Nothing above counts until you save. A change takes effect on the next post and shows in Changes.</p>
+      <label for="acReason">Why (optional; shown in Changes)</label>
+      <input id="acReason" maxlength="300" autocomplete="off">
+      <div class="actions" style="align-items:center">
+        <button id="acSave" class="btn primary">Save</button>
+        <button id="acDefaults" class="btn"${auto.defaults ? '' : ' disabled'}>Back to the defaults</button>
+        <button id="acUndo" class="btn hidden">Undo my changes</button>
+        <span id="acUnsaved" class="unsaved" role="status"></span>
+        ${d.updated_at ? `<span class="meta">Last saved ${esc(when(d.updated_at))}${d.updated_by ? ' by ' + esc(d.updated_by) : ''}</span>` : ''}
+      </div>
+      <div id="acError" class="error" role="alert"></div>
+    </div>
+    <div class="card" id="acTryCard">
+      <h3>Try it</h3>
+      <p class="meta">Runs the real check on words you type, with the settings as they are saved (not changes you haven't saved yet). It counts toward today's checks.</p>
+      <label for="acTryKind">What to try</label>
+      <select id="acTryKind">
+        <option value="review">A review</option>
+        <option value="reply">An owner's reply</option>
+        <option value="about">A business's description</option>
+        <option value="business">A new business's name and address</option>
+      </select>
+      <label for="acTryText">The words</label>
+      <textarea id="acTryText" class="ac-text" rows="3" maxlength="1000"></textarea>
+      <div class="actions"><button id="acTry" class="btn">Run the check</button></div>
+      <div id="acTryOut" role="status"></div>
+    </div>`;
+    $('acReason').value = typed.reason;
+    $('acTryKind').value = typed.kind;
+    $('acTryText').value = typed.text;
+    $('acTryOut').innerHTML = typed.out; // made by autoTryResult(), which escapes everything it shows
+    // Every control changes the copy being edited; nothing is sent until Save.
+    box.onchange = (e) => {
+      const t = e.target, draft = auto.draft;
+      if (t.matches('.ac-ctl input')) { const st = t.parentElement.querySelector('.ac-state'); st.textContent = t.checked ? st.dataset.on : st.dataset.off; st.className = 'ac-state ' + (t.checked ? 'on' : 'off'); }
+      if (t.dataset.kind) { draft.goes_up_by_itself[t.dataset.kind] = t.checked; const w = box.querySelector(`[data-warn="${t.dataset.kind}"]`); if (w) w.classList.toggle('hidden', !t.checked); }
+      else if (t.dataset.person) draft.people[t.dataset.person] = t.checked;
+      else if (t.id === 'acEmail') draft.after_it_posts.email_me_a_list_each_day = t.checked;
+      else if (t.name === 'acShow') draft.after_it_posts.show = t.value;
+      else if (t.name && t.name.startsWith('acf-')) { const f = auto.flags[Number(t.name.slice(4))]; draft.flags[f.group][f.flag].action = t.value; }
+      else return;
+      autoUnsaved();
+    };
+    // A number field is sent as the number typed; an empty or unreadable one as nothing, which the server refuses
+    // in its own words.
+    const typedNumber = (t) => (t.value.trim() === '' || !Number.isFinite(Number(t.value)) ? null : Number(t.value));
+    box.oninput = (e) => {
+      const t = e.target, draft = auto.draft, row = t.closest('.ac-flag');
+      if (row && t.tagName === 'TEXTAREA') { const f = auto.flags[Number(row.dataset.flag)]; draft.flags[f.group][f.flag].instruction = t.value; }
+      else if (t.dataset.num) draft.when_check_cannot_run[t.dataset.num] = typedNumber(t);
+      else if (t.id === 'acDays') draft.after_it_posts.days = typedNumber(t);
+      else return;
+      autoUnsaved();
+    };
+    $('acSave').onclick = saveAutoChecks;
+    $('acUndo').onclick = () => { auto.draft = copyOf(auto.saved); drawAutoCard(); };
+    $('acDefaults').onclick = () => {
+      if (!auto.defaults || !confirm('Put every setting on this card back to the defaults?\n\nNothing changes until you tap Save.')) return;
+      auto.draft = copyOf(auto.defaults); drawAutoCard();
+    };
+    $('acWords').onclick = () => {
+      if (!auto.defaults) return;
+      for (const f of auto.flags) { const was = ((auto.defaults.flags || {})[f.group] || {})[f.flag]; if (isObj(was) && typeof was.instruction === 'string') auto.draft.flags[f.group][f.flag].instruction = was.instruction; }
+      drawAutoCard(); toast('Starting wording put back. Tap Save to keep it.');
+    };
+    $('acTry').onclick = tryAutoCheck;
+    autoUnsaved();
+  }
+
+  // "Not saved yet" on the card and on a bar that stays in view (the card is long), while the edited copy differs
+  // from what is saved. The bar only shows on the Checks tab.
+  function autoUnsaved(problem = '') { // problem: the server's refusal of the last Save, shown on the bar until the next change
+    const changed = autoChanged(), onTab = !$('tab-checks').classList.contains('hidden');
+    if ($('acUnsaved')) { $('acUnsaved').textContent = changed ? 'Not saved yet. Tap Save.' : ''; $('acUndo').classList.toggle('hidden', !changed); }
+    $('autoBarNote').textContent = problem || 'Automatic checks: not saved yet.';
+    $('autoBar').classList.toggle('hidden', !(changed && onTab));
+  }
+  $('autoBarSave').onclick = () => saveAutoChecks();
+  $('autoBarUndo').onclick = () => { if (auto) { auto.draft = copyOf(auto.saved); drawAutoCard(); } };
+
+  // Sends the whole settings document, exactly as the card shows it. A refusal is shown in the server's own words.
+  async function saveAutoChecks() {
+    if (!auto) return;
+    const err = $('acError'), buttons = [$('acSave'), $('autoBarSave')];
+    err.textContent = '';
+    buttons.forEach((b) => b.disabled = true);
+    try {
+      await rpc('admin_set_auto_checks', { p_settings: auto.draft, p_reason: $('acReason').value.trim() || null });
+      $('acReason').value = '';
+      toast('Saved');
+      await loadAutoCard(); // drawn again from what the server now holds
+      loadAutoPosted();     // "As the settings say" may mean something else now
+    } catch (e) { err.textContent = e.message; autoUnsaved(e.message); }
+    buttons.forEach((b) => b.disabled = false);
+  }
+
+  // What the real check says about words typed on the card, and where the settings would send them.
+  const autoTryResult = (r) => {
+    if (!isObj(r)) return '<div class="error">The check did not answer in the expected shape.</div>';
+    const c = isObj(r.check) ? r.check : {}, told = listOf(r.told), flags = listOf(r.flags), names = listOf(c.names), up = r.outcome === 'post';
+    return `<div class="ac-result" data-outcome="${esc(r.outcome)}">
+      <div class="row">
+        <span class="pill${up ? '' : ' warn'}">${up ? (told.length ? 'Would go up, and tell you' : 'Would go up') : 'Would wait for a person'}</span>
+        ${flags.map((f) => `<span class="pill bad">${esc(autoFlag(f))}</span>`).join('')}
+        ${told.map((f) => `<span class="pill">Told you: ${esc(autoFlag(f))}</span>`).join('')}
+        ${names.length ? `<span class="pill warn">Names: ${esc(names.join(', '))}</span>` : ''}
+      </div>
+      ${up ? '' : `<div><b>Held for a look: ${esc(r.reason_words || 'no reason given')}</b></div>`}
+      ${c.ok === true ? '' : `<div class="meta">The check could not run${c.problem ? ': ' + esc(String(c.problem).replace(/^Not checked:\s*/, '')) : ''}.</div>`}
+      ${typeof r.shown_as === 'string' && c.ok === true ? `<div class="meta">It would show as:</div> <div class="said">${esc(r.shown_as)}</div>` : ''}
+      ${c.note ? `<div class="meta">The check said: ${esc(c.note)}</div>` : ''}
+    </div>`;
+  };
+  async function tryAutoCheck() {
+    const out = $('acTryOut'), text = $('acTryText').value.trim(), btn = $('acTry');
+    if (!text) { out.innerHTML = '<div class="error">Type some words to try.</div>'; return; }
+    btn.disabled = true;
+    out.innerHTML = '<div class="meta">Checking…</div>';
+    try {
+      out.innerHTML = autoTryResult(await rpc('admin_try_auto_check', { p_kind: $('acTryKind').value, p_text: text }));
+      // It counted toward the day: show today's numbers again.
+      rpc('admin_auto_checks').then((d) => { if (auto && isObj(d) && $('acToday')) { auto.info = { ...auto.info, today: d.today, waiting: d.waiting }; $('acToday').outerHTML = autoToday(); } }).catch(() => {});
+    } catch (e) { out.innerHTML = `<div class="error">${esc(e.message)}</div>`; }
+    btn.disabled = false;
+  }
+
+  // ---------- Posted by itself: the look-over list (all staff; moderators get reviews, photos and new businesses) ----------
+  let autoRows = new Map();
+  const bizLinks = async (paths) => {
+    const list = paths.filter(Boolean);
+    if (!list.length) return {};
+    const { data } = await sb.storage.from('business-pictures').createSignedUrls(list, 300).catch(() => ({ data: [] }));
+    return Object.fromEntries((data || []).filter((d) => d.signedUrl).map((d) => [d.path, d.signedUrl]));
+  };
+  // An owner's change arrives as "about, phone: the new description": the fields are named in words.
+  const autoSaid = (r) => {
+    const said = typeof r.said === 'string' ? r.said : '';
+    if (r.kind !== 'edit') return said;
+    const cut = said.indexOf(': '), keys = (cut < 0 ? said : said.slice(0, cut)).split(', ').filter(Boolean);
+    if (!keys.length || !keys.every((k) => Object.prototype.hasOwnProperty.call(EDIT_FIELDS, k))) return said;
+    return 'Changed: ' + keys.map((k) => EDIT_FIELDS[k]).join(', ') + (cut < 0 ? '' : '\n' + said.slice(cut + 2));
+  };
+  const autoItem = (r, url) => {
+    const up = r.state === 'up', told = listOf(r.told_labels), said = autoSaid(r), kind = AUTO_KIND_NAMES[r.kind] || r.kind;
+    const where = r.kind === 'profile_photo' ? (r.username ? '@' + r.username : r.user_name || 'Someone') : r.place_name || '';
+    const who = [r.user_name, r.username && r.kind !== 'profile_photo' ? '@' + r.username : ''].filter(Boolean).join(' ') || 'Someone';
+    const photos = Number(r.photos) > 0 ? Number(r.photos) : 0;
+    return `<div class="ac-item${up ? '' : ' gone'}" data-auto="${esc(r.id)}">
+      <div class="txt">
+        <div class="row">
+          <span class="pill quiet">${esc(kind)}</span>
+          <b>${esc(where)}</b>
+          ${r.state === 'down' ? '<span class="pill bad">Taken down</span>' : r.state === 'replaced' ? '<span class="pill warn">Replaced since</span>' : ''}
+          ${told.length ? `<span class="pill">Told you: ${esc(told.join(', '))}</span>` : ''}
+          ${r.looked_at ? `<span class="pill quiet" data-kept>Kept${r.looked_by_name ? ' by ' + esc(r.looked_by_name) : ''}</span>` : ''}
+        </div>
+        <div class="meta">${esc(who)} · went up ${esc(when(r.posted_at))}${r.kind === 'review' && rateNum(r.rating) ? ` · ${stars(r.rating)} ${esc(ratingName(r.rating))}` : ''}${photos ? ` · ${photos} photo${photos === 1 ? '' : 's'}` : ''}</div>
+        ${said ? `<div class="said">${esc(said)}</div>` : r.kind === 'review' ? '<div class="meta">No words, just a rating.</div>' : ''}
+        ${url ? `<img src="${esc(url)}" alt="${esc(kind)} that went up by itself" data-open tabindex="0" title="Tap to open it large">` : r.photo_path ? '<div class="meta">The picture couldn’t be loaded.</div>' : ''}
+        ${r.note ? `<div class="meta">The check said: ${esc(r.note)}</div>` : ''}
+      </div>
+      <div class="actions">
+        ${up ? (r.looked_at ? '<button class="btn" data-unkeep>Undo keep</button>' : '<button class="btn" data-keep>Keep</button>') : ''}
+        ${up && r.kind === 'edit' ? `<select data-f="code" aria-label="Why the change is taken back"><option value="">Reason…</option>${Object.entries(EDIT_DECLINE).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>` : ''}
+        ${up ? '<button class="btn danger" data-down>Take down</button>' : ''}
+        ${up && isAdmin && (r.kind === 'review' || r.kind === 'place_photo') ? '<button class="btn danger" data-delete>Delete</button>' : ''}
+      </div>
+    </div>`;
+  };
+
+  async function loadAutoPosted() {
+    const list = $('autoPostedList'), pick = $('autoPostedShow').value;
+    list.innerHTML = '<div class="empty">Loading…</div>';
+    let rows;
+    try { rows = listOf(await rpc('admin_auto_posted', { p_only_told: pick === '' ? null : pick === 'told', p_limit: 300 })); }
+    catch (e) {
+      autoLive(!autoMissing(e));
+      list.innerHTML = autoMissing(e) ? `<div class="meta" data-not-live>${AUTO_NOT_LIVE}</div>` : `<div class="error">${esc(e.message)}</div>`;
+      return;
+    }
+    autoLive(true);
+    autoRows = new Map(rows.map((r) => [String(r.id), r]));
+    if (!rows.length) { list.innerHTML = `<div class="empty">${pick === 'told' ? 'Nothing the check told us about in this period.' : 'Nothing went up by itself in this period.'}</div>`; return; }
+    const of = (bucket) => rows.filter((r) => r.photo_bucket === bucket && typeof r.photo_path === 'string').map((r) => r.photo_path);
+    const [reviewUrls, pictureUrls, bizUrls] = await Promise.all([photoUrls(of('review-photos')), pictureLinks(of('profile-photos')), bizLinks(of('business-pictures'))]);
+    const link = (r) => r.photo_bucket === 'review-photos' ? reviewUrls.get(r.photo_path) : r.photo_bucket === 'profile-photos' ? pictureUrls[r.photo_path] : r.photo_bucket === 'business-pictures' ? bizUrls[r.photo_path] : null;
+    list.innerHTML = rows.map((r) => autoItem(r, link(r))).join('');
+  }
+  $('autoPostedList').onclick = (e) => {
+    const img = e.target.closest('img[data-open]'), b = e.target.closest('button');
+    if (img) { openPicture(img.src, img.alt); return; }
+    if (!b) return;
+    if (b.hasAttribute('data-keep')) autoKeep(b, true);
+    else if (b.hasAttribute('data-unkeep')) autoKeep(b, false);
+    else if (b.hasAttribute('data-down')) autoTakeDown(b, false);
+    else if (b.hasAttribute('data-delete')) autoTakeDown(b, true);
+  };
+  $('autoPostedList').onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches && e.target.matches('img[data-open]')) openPicture(e.target.src, e.target.alt); };
+
+  // Keep: looked at, nothing to do. The row is drawn again in place.
+  async function autoKeep(btn, looked) {
+    const item = btn.closest('.ac-item'), r = autoRows.get(item.dataset.auto);
+    if (!r) return;
+    btn.disabled = true;
+    try {
+      await rpc('admin_mark_auto_posted', { p_ids: [r.id], p_looked: looked });
+      r.looked_at = looked ? new Date().toISOString() : null;
+      r.looked_by_name = looked ? 'you' : null;
+      const img = item.querySelector('img[data-open]');
+      item.outerHTML = autoItem(r, img ? img.getAttribute('src') : null);
+      toast(looked ? 'Kept' : 'No longer marked as kept');
+    } catch (e) { toast(e.message); btn.disabled = false; }
+  }
+
+  // Take down: each kind comes down the way it already does elsewhere on this page, with the same message to the
+  // person. "Delete" (admins; reviews and photos) can't be undone.
+  async function autoTakeDown(btn, forGood) {
+    const item = btn.closest('.ac-item'), r = autoRows.get(item.dataset.auto);
+    if (!r) return;
+    const run = async (work, said) => {
+      item.querySelectorAll('button').forEach((b) => b.disabled = true);
+      try { await work(); toast(said); loadAutoPosted(); }
+      catch (e) { toast(e.message); item.querySelectorAll('button').forEach((b) => b.disabled = false); }
+    };
+    if (r.kind === 'review') {
+      if (forGood) { deleteReview(r.review_id, btn, loadAutoPosted); return; }
+      if (!confirm('Take this review down? The whole review (original and updates) is hidden and stops counting toward scores.\n\nThe author gets a message with support@gracioapp.com for appeals. You can show it again under Approved reviews (Hidden).')) return;
+      const note = prompt('Optional note for the log:', '');
+      if (note === null) return;
+      run(() => rpc('admin_set_review_status', { p_review_id: r.review_id, p_status: 'hidden', p_note: note }), 'Review taken down');
+    } else if (r.kind === 'place_photo') {
+      if (forGood) { deletePhoto(r.target_id, btn, loadAutoPosted); return; }
+      if (!confirm('Take this photo down? It leaves Gracio at once and the person is told it broke the rules. You can show it again under Photos (Hidden).')) return;
+      run(() => rpc('admin_set_photo_status', { p_photo_id: r.target_id, p_status: 'removed', p_note: '' }), 'Photo taken down');
+    } else if (r.kind === 'profile_photo') {
+      const reason = prompt('Why is this picture being removed? The person sees this.');
+      if (!reason || !reason.trim()) return;
+      run(async () => { const x = await rpc('admin_remove_profile_photo', { p_user_id: r.user_id, p_reason: reason.trim() }); await deletePictures([x && x.path]); }, 'Picture removed');
+    } else if (r.kind === 'reply') {
+      const note = prompt('Why is this reply being taken down? (for the log, required)', '');
+      if (note === null) return;
+      if (!note.trim()) { toast('A reason is required.'); return; }
+      run(() => rpc('admin_remove_reply', { p_reply_id: r.target_id, p_note: note.trim() }), 'Reply taken down');
+    } else if (r.kind === 'suggestion') {
+      if (!confirm('Take this business off Gracio? It is hidden from everyone at once. The person who suggested it isn\'t told.')) return;
+      const note = prompt('Optional note for the log:', '');
+      if (note === null) return;
+      run(() => rpc('admin_set_place_status', { p_place_id: r.place_id, p_status: 'hidden', p_note: note }), 'Business hidden');
+    } else if (r.kind === 'edit') {
+      // An owner's change, or a member's hours: what it replaced is put back and it is declined with a reason.
+      const code = item.querySelector('[data-f="code"]').value;
+      if (!code) { toast('Choose a reason: the sender is told.'); return; }
+      let note = '';
+      if (code === 'other') { note = (prompt('Write a note for "Other": the sender sees it.', '') || '').trim(); if (!note) { toast('Write a note for "Other".'); return; } }
+      if (!confirm(`Take this change back (${EDIT_DECLINE[code]})?\n\nThe business shows what it had before, unless something newer replaced it, and the sender is told.`)) return;
+      run(async () => {
+        const x = await rpc('admin_undo_edit', { p_edit_id: r.target_id, p_code: code, p_note: note || null });
+        if (x && x.removed_picture) await sb.storage.from('business-pictures').remove([x.removed_picture]).catch(() => {}); // the picture that was taken back
+      }, 'Change taken back');
+    }
   }
 
   // ---------- roles and account details (admins, Nov 25) ----------
