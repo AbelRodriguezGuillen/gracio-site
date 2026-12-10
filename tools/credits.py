@@ -44,7 +44,7 @@ page = f'''<!-- title: Open-source software · Gracio -->
 
 <h2>Fonts</h2>
 <ul>
-<li><strong>Cormorant SC</strong> · Copyright 2015 the Cormorant Project Authors · SIL Open Font License 1.1 · <a href="/assets/fonts/OFL.txt">license text</a></li>
+<li><strong>Cormorant Garamond</strong> and <strong>Cormorant SC</strong> · Copyright 2015 the Cormorant Project Authors · SIL Open Font License 1.1 · <a href="/assets/fonts/OFL.txt">license text</a></li>
 </ul>
 
 <h2>Libraries in the app ({len(seen)})</h2>
