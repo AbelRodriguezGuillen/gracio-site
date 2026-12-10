@@ -19,6 +19,26 @@
 
   var sb, factorId = null, picked = null, requestId = null, searchTimer = null, searchSeq = 0;
 
+  // How a reply or a change that is not live yet is waiting (Dec 10 2026). Gracio checks replies, changes and
+  // pictures automatically, and most go live at once. my_post_checks() lists the signed-in owner's ones that are
+  // not live: 'checking' (being checked, live in a moment) or 'held' (waiting for a Gracio moderator). It never
+  // says what a check found, and this page never shows more than those two states. A database without the
+  // function, or a read that fails, leaves the list empty and the page says "waiting for approval", as before.
+  var WAITING = { checking: 'being checked', held: 'waiting for Gracio' };
+  var postChecks = {};
+  function loadPostChecks() {
+    return sb.rpc('my_post_checks').then(function (r) {
+      var next = {};
+      if (!r.error && Array.isArray(r.data)) {
+        r.data.forEach(function (c) { if (c && c.target_id && WAITING[c.outcome]) next[c.kind + ':' + c.target_id] = c.outcome; });
+      }
+      postChecks = next;
+    }, function () { postChecks = {}; });
+  }
+  // 'checking', 'held' or null (not listed: it waits the old way).
+  function waitingAs(kind, id) { return (id && postChecks[kind + ':' + id]) || null; }
+  var cap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
+
   function start() {
     if (!window.supabase) { setStatus('This page couldn’t load. Refresh to try again.'); return; }
     sb = window.supabase.createClient(URL_, KEY, { auth: { persistSession: true, storageKey: 'gracio-business-auth', flowType: 'pkce' } });
@@ -522,15 +542,24 @@
         if (u.error) throw new Error('The picture couldn’t be uploaded. Please try again.');
         return sb.rpc('submit_place_edit', { p_place_id: forPlace.place_id, p_changes: { picture: path }, p_request_id: newId() }).then(function (r) {
           if (r.error) { sb.storage.from(PICTURE_BUCKET).remove([path]); throw new Error(r.error.message); }
+          // What became of it: the answer says whether it is live already, and my_post_checks() how it waits.
+          var sentEdit = r.data && typeof r.data === 'object' ? r.data : { id: typeof r.data === 'string' ? r.data : null };
+          return loadPostChecks().then(function () { return sentEdit; });
         });
       });
-    }).then(function () {
+    }).then(function (sentEdit) {
       if (detailsPlace !== forPlace) return;
       closeEditor();
       pictureState.choice = null;
-      pictureState.waiting = true;
+      var live = sentEdit.status === 'approved', how = live ? null : waitingAs('edit', sentEdit.id);
+      // Live already: the tiles are read again first (that clears the notice, which is written just below).
+      if (live) loadPicture();
+      pictureState.waiting = !live;
       pictureButtons();
-      pictureNotice('Your picture was sent. Gracio checks every picture before it shows, usually within a day. You’ll get a message when it’s decided; your current picture stays until then.', 'good');
+      pictureNotice(live ? 'Your picture is live. People see it the next time they open the Gracio app.'
+        : how === 'checking' ? 'Your picture was sent and is being checked. It usually shows within a few minutes; your current picture stays until then.'
+        : how === 'held' ? 'Your picture was sent and is waiting for Gracio. You’ll get a message when it’s decided; your current picture stays until then.'
+        : 'Your picture was sent. Gracio checks every picture before it shows, usually within a day. You’ll get a message when it’s decided; your current picture stays until then.', 'good');
       loadDetails();
     }, function (e) {
       pictureButtons();
@@ -589,7 +618,9 @@
 
   function loadDetails() {
     var forPlace = detailsPlace;
-    sb.rpc('business_place_details', { p_place_id: forPlace.place_id }).then(function (r) {
+    // How a waiting change is waiting is read alongside (it never fails: see loadPostChecks).
+    Promise.all([sb.rpc('business_place_details', { p_place_id: forPlace.place_id }), loadPostChecks()]).then(function (both) {
+      var r = both[0];
       if (detailsPlace !== forPlace) return;
       if (r.error) { $('dError').textContent = r.error.message; return; }
       var d = (r.data || [])[0] || {};
@@ -608,12 +639,16 @@
       var st = $('detailsState');
       st.textContent = '';
       if (d.pending_id) {
-        st.appendChild(el('span', 'pill', 'Changes waiting for approval'));
-        st.appendChild(el('p', 'small', 'Waiting: ' + Object.keys(d.pending_changes || {}).map(function (k) { return FIELD_NAMES[k] || k; }).join(', ') + ' · sent ' + day(d.pending_at)));
+        // Being checked (live in a moment), waiting for Gracio, or, when the database doesn't say, as before.
+        var how = waitingAs('edit', d.pending_id);
+        st.appendChild(el('span', 'pill', 'Changes ' + (WAITING[how] || 'waiting for approval')));
+        if (how === 'checking') st.appendChild(el('p', 'small', 'They’re checked automatically and usually show within a few minutes.'));
+        if (how === 'held') st.appendChild(el('p', 'small', 'A Gracio moderator will look at them. You’ll get a message when it’s decided.'));
+        st.appendChild(el('p', 'small', (how === 'checking' ? 'Being checked: ' : 'Waiting: ') + Object.keys(d.pending_changes || {}).map(function (k) { return FIELD_NAMES[k] || k; }).join(', ') + ' · sent ' + day(d.pending_at)));
         var back = el('button', 'link', 'Take back');
         back.type = 'button';
         back.onclick = function () {
-          if (!confirm('Take back these changes before they’re approved?')) return;
+          if (!confirm('Take back these changes before they’re live?')) return;
           back.disabled = true;
           sb.rpc('withdraw_place_edit', { p_edit_id: d.pending_id }).then(function (w) {
             if (w.error) { back.disabled = false; alert(w.error.message); return; }
@@ -687,7 +722,9 @@
   function loadReviews() {
     var forPlace = place;
     $('moreReviews').disabled = true;
-    sb.rpc('business_reviews', { p_place_id: forPlace.place_id, p_limit: PAGE, p_offset: reviewsShown }).then(function (r) {
+    // How each waiting reply is waiting is read alongside (it never fails: see loadPostChecks).
+    Promise.all([sb.rpc('business_reviews', { p_place_id: forPlace.place_id, p_limit: PAGE, p_offset: reviewsShown }), loadPostChecks()]).then(function (both) {
+      var r = both[0];
       $('moreReviews').disabled = false;
       if (place !== forPlace) return;
       if (r.error) { $('reviewsError').textContent = r.error.message; return; }
@@ -725,9 +762,13 @@
       state.appendChild(takeBack(v.reply_id, 'Take it down', 'Take down your reply? It disappears from the app.'));
     }
     if (v.pending_id) {
-      state.appendChild(el('span', 'pill', v.reply_id ? 'New reply waiting for approval' : 'Waiting for approval'));
+      // Being checked (live in a moment), waiting for Gracio, or, when the database doesn't say, as before.
+      var how = waitingAs('reply', v.pending_id), words = WAITING[how] || 'waiting for approval';
+      state.appendChild(el('span', 'pill', v.reply_id ? 'New reply ' + words : cap(words)));
       state.appendChild(el('p', 'quote', v.pending_body));
-      state.appendChild(takeBack(v.pending_id, 'Take back', 'Take back this reply before it’s approved?'));
+      if (how === 'checking') state.appendChild(el('p', 'small', 'It’s checked automatically and usually shows within a few minutes.'));
+      if (how === 'held') state.appendChild(el('p', 'small', 'A Gracio moderator will look at it. You’ll get a message when it’s decided.'));
+      state.appendChild(takeBack(v.pending_id, 'Take back', 'Take back this reply before it’s live?'));
     } else {
       if (v.declined_code) {
         state.appendChild(el('span', 'pill declined', 'Your last reply wasn’t approved'));
@@ -741,7 +782,7 @@
   function replyForm(li, v) {
     var box = el('div', 'reply-form');
     var id = 'reply-' + v.review_id;
-    var label = el('label', null, v.reply_id ? 'Write a new reply (it replaces yours once approved)' : 'Reply');
+    var label = el('label', null, v.reply_id ? 'Write a new reply (it replaces yours once it’s live)' : 'Reply');
     label.htmlFor = id;
     var text = el('textarea');
     text.id = id;
@@ -772,7 +813,8 @@
   // Shows one review again after a change (asks for this business's reviews and picks it out).
   function refresh(li, reviewId) {
     var forPlace = place;
-    sb.rpc('business_reviews', { p_place_id: forPlace.place_id, p_limit: 50, p_offset: 0 }).then(function (r) {
+    Promise.all([sb.rpc('business_reviews', { p_place_id: forPlace.place_id, p_limit: 50, p_offset: 0 }), loadPostChecks()]).then(function (both) {
+      var r = both[0];
       if (place !== forPlace || r.error) return;
       var v = (r.data || []).filter(function (x) { return x.review_id === reviewId; })[0];
       if (v) li.replaceWith(reviewItem(v));

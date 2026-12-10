@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="/business/business.css?v=f1e7f193">
 <script src="/admin/vendor/supabase-js-2.118.0.js" defer></script>
 <script src="/business/icons.js?v=399c1d0b" defer></script>
-<script src="/business/app.js?v=45f8e8f2" defer></script>
+<script src="/business/app.js?v=de5499b4" defer></script>
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -86,13 +86,13 @@
   <div id="ownedBox" hidden>
     <h2>Your businesses</h2>
     <ul id="owned" class="list"></ul>
-    <p class="small">Choose a business to see its reviews and reply. Every reply is checked by Gracio before it shows in the app.</p>
+    <p class="small">Choose a business to see its reviews and reply. Every reply is checked automatically before it shows in the app, and most go live right away.</p>
   </div>
 
   <div id="detailsBox" hidden>
     <button id="detailsBack" class="link" type="button">← All your businesses</button>
     <h2 id="detailsTitle">Business details</h2>
-    <p class="small">Keep your phone number, website, description and hours up to date. Changes show on your business's page in the Gracio app once we approve them, usually within a day. To change the name or address, email <a href="mailto:support@gracioapp.com">support@gracioapp.com</a>.</p>
+    <p class="small">Keep your phone number, website, description and hours up to date. Every change is checked automatically, and most show on your business's page in the Gracio app right away. One the check holds back waits for a Gracio moderator. To change the name or address, email <a href="mailto:support@gracioapp.com">support@gracioapp.com</a>.</p>
     <section id="picBox" class="pic-box" aria-labelledby="picTitle">
       <h3 id="picTitle">Business picture</h3>
       <p class="small">Shown beside your replies and your business's name in the Gracio app. Choose a ready-made one or upload your own, then press Save picture.</p>
@@ -100,8 +100,8 @@
       <div class="pic-own">
         <button id="picUpload" class="btn" type="button">Upload your own picture</button>
         <input id="picFile" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/*" hidden>
-        <p class="small">A logo or a photo of your business. No phone numbers, prices or offers in it. You can move, zoom and turn it before you send it. We check every picture before it shows, usually within a day.</p>
-        <p id="picWait" class="small" hidden>You have a change waiting for approval. You can upload a picture once it is decided, or take the change back below.</p>
+        <p class="small">A logo or a photo of your business. No phone numbers, prices or offers in it. You can move, zoom and turn it before you send it. Every picture is checked automatically before it shows, usually within a few minutes; one the check holds back waits for a Gracio moderator.</p>
+        <p id="picWait" class="small" hidden>You have a change that isn't live yet. You can upload a picture once it is, or take the change back below.</p>
         <div id="picEditor" class="pic-editor" hidden>
           <canvas id="picCanvas" class="pic-canvas" width="560" height="560" tabindex="0" role="img" aria-label="Your picture as it will be cut. Drag it, or use the arrow keys, to move it."></canvas>
           <p class="small">Drag the picture to move it. This square is what people will see.</p>
@@ -142,7 +142,7 @@
   <div id="reviewsBox" hidden>
     <button id="backToHome" class="link" type="button">← All your businesses</button>
     <h2 id="reviewsTitle">Reviews</h2>
-    <p class="small">Newest first. Replies show under the review in the Gracio app once we approve them, usually within a day. Be respectful and don't share anything private about the customer, such as their order or visit details.</p>
+    <p class="small">Newest first. Every reply is checked automatically, and most show under the review in the Gracio app right away. One the check holds back waits for a Gracio moderator. Be respectful and don't share anything private about the customer, such as their order or visit details.</p>
     <ul id="reviews" class="list"></ul>
     <button id="moreReviews" class="btn" type="button" hidden>Show 10 more</button>
     <p id="reviewsError" class="error" role="alert"></p>
