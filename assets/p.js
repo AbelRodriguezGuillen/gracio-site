@@ -160,7 +160,8 @@
     var matches = function () {
       var text = $('q').value.trim().toLowerCase(), stars = Number($('stars').value), sort = $('sort').value;
       var list = all.filter(function (r) {
-        return (!stars || Math.round(r.service) === stars) && (!text || r.comment.toLowerCase().indexOf(text) !== -1);
+        // A rating under 1 (0.1 to 0.9, since Dec 11 2026) counts as 1 bow tie, as in the app: anything under 1.5 is 1.
+        return (!stars || Math.max(1, Math.round(r.service)) === stars) && (!text || r.comment.toLowerCase().indexOf(text) !== -1);
       });
       var t = function (r) { return Date.parse(r.date); };
       list.sort(function (a, b) {
