@@ -12,7 +12,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-gK7FeTvDTnSDtnzoJbFesVFneug0jYP7FIlo+RD9S9Q='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-d1LwaxvIME8qoxTIb85Tg3k7FabOjdYNKLImBiN5q0U='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -564,6 +564,23 @@
       </div>
       <div id="wordList"></div>
     </div>
+    <div class="card">
+      <h3>Usernames that aren't allowed</h3>
+      <p class="meta">Nobody can choose a username that holds one of these words: not at signup, not on Choose your username, and not from this page. A word counts as a part of a username, between dots, underscores and numbers: "gay" refuses @gay, @the.gay, @gay_123, @g4y and @gaaay, but not @gayle. Tick "Anywhere in a username" for a word no innocent name holds: then it is refused inside longer words too (@xfaggotx). The masked words above count as well. To change a word, add it again with or without the tick. Usernames saved before a word was added are kept: they are listed at the bottom.</p>
+      <div class="row" style="margin:8px 0">
+        <input id="unwordNew" placeholder="Word, letters only" style="flex:1;min-width:160px">
+        <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:400"><input id="unwordAnywhere" type="checkbox" style="width:auto"> Anywhere in a username</label>
+        <button id="unwordAdd" class="btn primary">Add</button>
+      </div>
+      <div class="row" style="margin:8px 0">
+        <input id="unwordTry" placeholder="Try a username, e.g. the.gay" style="flex:1;min-width:160px">
+        <button id="unwordTryGo" class="btn">Try</button>
+      </div>
+      <div id="unwordTried"></div>
+      <div id="unwordList"></div>
+      <p class="meta" style="margin-top:12px"><b>Saved usernames the list refuses</b><br>Chosen before the word was added. An admin can reset one: the person is asked to choose a new username when they next open the app, and told why in their Inbox.</p>
+      <div id="unwordSaved"></div>
+    </div>
   </section>
 
   <!-- Photos -->
@@ -637,7 +654,7 @@
         <option value="checkins">Check-ins</option>
         <option value="app_switches,game_settings,app_release">Switches</option>
         <option value="auto_checks">Automatic checks</option>
-        <option value="feedback,blocked_words,search_synonyms">Feedback and words</option>
+        <option value="feedback,blocked_words,search_synonyms,username_words">Feedback and words</option>
       </select>
       <select id="changeDays">
         <option value="1">Today</option>
@@ -933,6 +950,9 @@
   $('suggestionStatus').onchange = loadSuggestions;
   $('synAdd').onclick = saveSynonym;
   $('wordAdd').onclick = addWord;
+  $('unwordAdd').onclick = addUsernameWord;
+  $('unwordTryGo').onclick = tryUsername;
+  $('unwordTry').addEventListener('keydown', (e) => { if (e.key === 'Enter') tryUsername(); });
   $('leftoverDelete').onclick = deleteLeftovers;
   $('commentFilter').onchange = () => loadComments(true);
   $('metricDays').onchange = loadMetrics;
@@ -2625,6 +2645,7 @@
 
   // ---------- words: synonyms and masked words ----------
   async function loadWords() {
+    loadUsernameWords();
     $('synList').innerHTML = $('wordList').innerHTML = '<div class="meta">Loading…</div>';
     try {
       const w = await rpc('admin_word_lists');
@@ -2666,6 +2687,75 @@
     } catch (e) { toast(e.message); }
   }
 
+  // ---------- usernames that aren't allowed (Dec 12, 20270308120000) ----------
+  // The words a username can't hold (public.username_words). Moderators and admins see the list, add and remove words
+  // and try a username; the usernames saved before a word was added are listed, and an admin can reset one.
+  const unwordHow = (anywhere) => anywhere ? 'anywhere in a username' : 'as a part of a username';
+  // The page can be published before the database has these functions: then this part says so in one line (not an
+  // error), and the rest of the tab works as it did.
+  const UNWORD_NOT_LIVE = 'This list can\'t be shown here yet: the database update for it hasn\'t been run.';
+  const unwordMissing = (e) => /Could not find the function/i.test(e.message);
+  async function loadUsernameWords() {
+    $('unwordList').innerHTML = $('unwordSaved').innerHTML = '<div class="meta">Loading…</div>';
+    try {
+      const words = await rpc('admin_username_words');
+      $('unwordList').innerHTML = words.length ? `<p class="meta">${fmt(words.length)} word${words.length === 1 ? '' : 's'}</p><div class="list">${words.map((x) => `
+        <div>${esc(x.word)}<span class="meta"> · ${unwordHow(x.anywhere)}</span></div>
+        <div><button class="btn" data-unword="${esc(x.word)}">Remove</button></div>`).join('')}</div>` : '<div class="meta">None yet.</div>';
+      $('unwordList').querySelectorAll('[data-unword]').forEach((b) => b.onclick = async () => {
+        if (!confirm(`Allow "${b.dataset.unword}" in usernames again? Anyone could then choose a username with it.`)) return;
+        b.disabled = true;
+        try { await rpc('admin_remove_username_word', { p_word: b.dataset.unword }); toast('Removed'); loadUsernameWords(); } catch (e) { toast(e.message); b.disabled = false; }
+      });
+    } catch (e) {
+      $('unwordList').innerHTML = unwordMissing(e) ? `<div class="meta" data-not-live>${UNWORD_NOT_LIVE}</div>` : `<div class="error">${esc(e.message)}</div>`;
+      if (unwordMissing(e)) { $('unwordSaved').innerHTML = ''; return; }
+    }
+    loadRefusedUsernames();
+  }
+
+  async function loadRefusedUsernames() {
+    const box = $('unwordSaved');
+    try {
+      const rows = await rpc('admin_refused_usernames');
+      box.innerHTML = rows.length ? `<div class="list">${rows.map((r) => `
+        <div>@${esc(r.username)}<span class="meta"> · ${esc(r.display_name)} · refused by "${esc(r.word)}"${r.list === 'blocked_words' ? ' (a masked word)' : ''}</span></div>
+        <div>${isAdmin ? `<button class="btn" data-unword-reset="${esc(r.user_id)}" data-name="${esc(r.username)}">Reset</button>` : '<span class="meta">An admin can reset it</span>'}</div>`).join('')}</div>`
+        : '<div class="meta">None: every saved username is allowed.</div>';
+      box.querySelectorAll('[data-unword-reset]').forEach((b) => b.onclick = async () => {
+        const reason = prompt(`Reset @${b.dataset.name}? They choose a new username when they next open the app.\n\nWhy? (they see this in their Inbox, after "Gracio reset your username:")`, 'it broke Gracio’s rules');
+        if (reason === null) return;
+        b.disabled = true;
+        try { await rpc('admin_set_username', { p_user: b.dataset.unwordReset, p_name: '', p_reason: reason }); toast('Username cleared'); loadRefusedUsernames(); }
+        catch (e) { toast(e.message); b.disabled = false; }
+      });
+    } catch (e) { box.innerHTML = `<div class="error">${esc(e.message)}</div>`; }
+  }
+
+  async function addUsernameWord() {
+    const word = $('unwordNew').value.trim().toLowerCase();
+    if (!/^[a-z]{2,30}$/.test(word)) { toast('Letters only, 2 to 30 of them.'); return; }
+    const anywhere = $('unwordAnywhere').checked;
+    try {
+      await rpc('admin_set_username_word', { p_word: word, p_anywhere: anywhere });
+      $('unwordNew').value = ''; $('unwordAnywhere').checked = false;
+      toast(`Saved: "${word}", not allowed ${unwordHow(anywhere)}`); loadUsernameWords();
+    } catch (e) { toast(unwordMissing(e) ? UNWORD_NOT_LIVE : e.message); }
+  }
+
+  async function tryUsername() {
+    const name = $('unwordTry').value.trim().replace(/^@+/, '');
+    const box = $('unwordTried');
+    if (!name) { toast('Type a username to try.'); return; }
+    try {
+      const t = await rpc('admin_try_username', { p_name: name });
+      const others = (t.words || []).slice(1).map((w) => `"${esc(w.word)}"`).join(', ');
+      box.innerHTML = t.refused
+        ? `<p style="margin:8px 0"><span class="pill bad">Not allowed</span> @${esc(t.name)}: refused by "${esc(t.word)}" (${unwordHow(t.anywhere)}), ${t.list === 'blocked_words' ? 'a masked word' : 'on this list'}.${others ? ` Also: ${others}.` : ''}</p>`
+        : `<p style="margin:8px 0"><span class="pill">Allowed by the list</span> @${esc(t.name)}: no word refuses it. The other rules (length, reserved names, taken) still apply.</p>`;
+    } catch (e) { box.innerHTML = unwordMissing(e) ? `<div class="meta" data-not-live>${UNWORD_NOT_LIVE}</div>` : `<div class="error">${esc(e.message)}</div>`; }
+  }
+
   // ---------- metrics ----------
   // ---------- Changes (Nov 25): every staff change, recorded by the database ----------
   const AREA_NAMES = {
@@ -2673,6 +2763,7 @@
     account_suspensions: 'a suspension', user_roles: 'a role', reports: 'a report', profile_photos: 'a profile picture', business_claims: 'a business claim',
     business_members: 'a business owner', business_replies: 'a business reply', place_edits: 'business details', checkins: 'a check-in',
     checkin_blocks: 'a receipt pause', feedback: 'feedback', blocked_words: 'a masked word', search_synonyms: 'a search synonym',
+    username_words: 'a word not allowed in usernames',
     profiles: 'an account', app_switches: 'a switch', app_release: 'the app update settings', game_settings: 'the games\' speed',
     auto_checks: 'the automatic checks\' settings',
   };
@@ -2709,7 +2800,7 @@
       if (reset) list.innerHTML = rows.length ? `<p class="meta">${fmt(rows[0].total)} change${rows[0].total === 1 ? '' : 's'}</p>` : '<div class="empty">No changes in this period.</div>';
       list.insertAdjacentHTML('beforeend', rows.map((r) => {
         const what = r.op === 'view' ? esc(r.person || 'an account')
-          : esc(AREA_NAMES[r.area] || r.area) + (r.area === 'app_switches' || r.area === 'blocked_words' || r.area === 'search_synonyms' ? ` <span class="pill">${esc(r.target_id)}</span>` : '');
+          : esc(AREA_NAMES[r.area] || r.area) + (r.area === 'app_switches' || r.area === 'blocked_words' || r.area === 'search_synonyms' || r.area === 'username_words' ? ` <span class="pill">${esc(r.target_id)}</span>` : '');
         const about = [r.place ? 'at ' + esc(r.place) : '', r.person && r.op !== 'view' ? 'by ' + esc(r.person) : ''].filter(Boolean).join(' · ');
         return `<div class="card">
           <div class="row"><span><b>${esc(r.actor_name)}</b> ${OP_WORDS[r.op] || esc(r.op)} ${what}</span><span class="spacer"></span><span class="meta">${when(r.at)}</span></div>
