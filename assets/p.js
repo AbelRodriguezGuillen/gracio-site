@@ -52,7 +52,7 @@
     get('places?id=eq.' + id + '&select=id,name,category,kind,town,address,lat,lng'),
     get('place_scores?' + q + '&select=time_window,score,review_count'),
     get('place_detail_scores?' + q + '&select=time_window,detail,score,rating_count'),
-    get('reviews?' + q + '&select=id,author:profiles!reviews_author_id_fkey(display_name),review_entries(created_at,service,comment,review_photos(id,path,tag,position,status))')
+    get('reviews?' + q + '&select=id,edited_at,author:profiles!reviews_author_id_fkey(display_name),review_entries(created_at,service,comment,review_photos(id,path,tag,position,status))')
   ]).then(function (res) {
     var p = res[0][0];
     if (!p) return gone();
@@ -89,20 +89,22 @@
     });
     $('detailsCard').hidden = details.length === 0;
 
-    // Reviews: each one's latest published entry.
+    // Reviews: each one's latest published entry. Since reviews can be edited at any time (Abel, Dec 12 2026), the
+    // server sends a visitor only a review's current version and that version's photos; an edited one says "Edited"
+    // after its date (his pick A), and its earlier versions are only for its writer and Gracio.
     var all = res[3].map(function (r) {
       var es = (r.review_entries || []).slice().sort(function (a, b) { return Date.parse(a.created_at) - Date.parse(b.created_at); });
       var e = es[es.length - 1];
       if (!e) return null;
       var author = Array.isArray(r.author) ? r.author[0] : r.author;
-      // Its photos, from every published version of the review, newest version first.
+      // Its photos (the server sends only the current version's), newest version first.
       var photos = [];
       es.slice().reverse().forEach(function (x) {
         (x.review_photos || []).filter(function (ph) { return ph.status === 'approved'; })
           .sort(function (a, b) { return a.position - b.position; })
           .forEach(function (ph) { photos.push({ path: ph.path, tag: ph.tag, date: x.created_at }); });
       });
-      return { id: r.id, name: (author && author.display_name) || 'Gracio member', service: e.service, comment: e.comment || '', date: e.created_at, helpful: 0, photos: photos };
+      return { id: r.id, name: (author && author.display_name) || 'Gracio member', service: e.service, comment: e.comment || '', date: e.created_at, edited: !!r.edited_at, helpful: 0, photos: photos };
     }).filter(Boolean);
     var redraw = setUpReviews(all);
     $('body').hidden = false;
@@ -191,7 +193,7 @@
         var li = document.createElement('li');
         var top = document.createElement('div'); top.className = 'review-top';
         var n = document.createElement('strong'); n.textContent = r.name;
-        var d = document.createElement('span'); d.textContent = fmtDate(r.date);
+        var d = document.createElement('span'); d.textContent = fmtDate(r.date) + (r.edited ? ' · Edited' : '');
         top.appendChild(n); top.appendChild(d);
         var rate = document.createElement('div'); rate.className = 'review-rate';
         var tie = document.createElement('span'); tie.className = 'ties'; tie.setAttribute('aria-hidden', 'true'); tie.innerHTML = ties(r.service, '#391021', 22);
