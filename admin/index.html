@@ -12,7 +12,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-d1LwaxvIME8qoxTIb85Tg3k7FabOjdYNKLImBiN5q0U='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-AofZWQX6KdqyL61rP8S3XaeRvBXHr3R/MVhV+98pm/0='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -2999,7 +2999,9 @@
   // The card (admins only): admin_auto_checks() gives the settings, the starting ones, each number's range, every
   // flag with its name, and today's counts. Nothing on the card counts until Save, which sends the WHOLE settings
   // document to admin_set_auto_checks(); when the server refuses, its sentence is shown as it wrote it. Business
-  // claims and receipts always stay with a moderator: they are shown, with no switch.
+  // claims and receipts always stay with a moderator: they are shown, with no switch. "Check photos with Claude"
+  // (Dec 13 2026, Abel: until the Claude key is saved) is the settings' "check_photos": off, photos go up unchecked
+  // with their post, which is decided on everything else; people can still report them.
   // The list (all staff): admin_auto_posted(), what went up by itself; Keep and Take down.
   // Laid out as Abel's mockup, docs/mockups/2026-12-10/automatic-checks.html; the shapes are in
   // docs/build-notes/automatic-checks.md.
@@ -3056,7 +3058,8 @@
       return;
     }
     const s = isObj(d) ? d.settings : null;
-    if (!isObj(s) || !['goes_up_by_itself', 'flags', 'people', 'when_check_cannot_run', 'after_it_posts'].every((k) => isObj(s[k]))) return fail('The settings did not arrive in the expected shape.');
+    if (!isObj(s) || !['goes_up_by_itself', 'flags', 'people', 'when_check_cannot_run', 'after_it_posts'].every((k) => isObj(s[k]))
+      || ('check_photos' in s && typeof s.check_photos !== 'boolean')) return fail('The settings did not arrive in the expected shape.');
     const flags = listOf(d.flags).filter((f) => isObj(f) && typeof f.flag === 'string' && isObj(s.flags[f.group]) && isObj(s.flags[f.group][f.flag]));
     for (const f of flags) if (typeof f.label === 'string' && Object.prototype.hasOwnProperty.call(AUTO_FLAGS, f.flag)) AUTO_FLAGS[f.flag] = f.label;
     auto = { saved: copyOf(s), draft: copyOf(s), defaults: isObj(d.defaults) ? copyOf(d.defaults) : null, limits: isObj(d.limits) ? d.limits : {}, flags, info: d };
@@ -3076,6 +3079,9 @@
 
   function drawAutoCard() {
     const box = $('autoCard'), s = auto.draft, lim = auto.limits, d = auto.info;
+    // The photo check's own switch (Dec 13 2026, 20270311120000_photo_check_switch.sql): shown where the database has
+    // it. A database from before it has no "check_photos", and the card is as it was.
+    const photoSwitch = typeof s.check_photos === 'boolean';
     // What was typed outside the settings stays when the card is drawn again.
     const typed = { reason: $('acReason') ? $('acReason').value : '', kind: $('acTryKind') ? $('acTryKind').value : 'review', text: $('acTryText') ? $('acTryText').value : '', out: $('acTryOut') ? $('acTryOut').innerHTML : '' };
     const sw = (attr, on, onText, offText) => `<span class="ac-ctl"><span class="ac-state ${on ? 'on' : 'off'}" data-on="${esc(onText)}" data-off="${esc(offText)}">${esc(on ? onText : offText)}</span><input type="checkbox" switch role="switch" ${attr}${on ? ' checked' : ''}></span>`;
@@ -3114,6 +3120,14 @@
         <span class="pill quiet">Always a moderator</span>
       </div>`).join('')}
     </div>
+    ${photoSwitch ? `<div class="card" id="acPhotoCheck">
+      <h3>The photo check</h3>
+      <div class="setting ac-row">
+        <div><label for="acPhotos">Check photos with Claude</label><div class="meta">Review photos, photos of a business, profile pictures and an owner's business picture. Off, a post with photos is still decided on everything else on this card.</div>
+          <div class="ac-warn${s.check_photos ? ' hidden' : ''}" id="acPhotosOff">Off: photos go up unchecked. People can still report them.</div></div>
+        ${sw('id="acPhotos"', s.check_photos === true, 'On', 'Off')}
+      </div>
+    </div>` : ''}
     <div class="card" id="acFlags">
       <div class="row" style="justify-content:space-between"><h3 style="margin:0">What the check looks for</h3><button class="btn" id="acWords"${auto.defaults ? '' : ' disabled'}>Put back the starting wording</button></div>
       <p class="meta">The wording under each flag is the instruction the check follows: change it and you change what gets caught. One line, 3 to 300 characters. People's names are always hidden as ***.</p>
@@ -3129,7 +3143,7 @@
     <div class="card" id="acCannot">
       <h3>If the check can't run</h3>
       <p class="meta">Claude is down or slow, too many photos arrive at the same moment, or today's limit is used up.</p>
-      <div class="setting ac-row"><div><b>The post waits for a person</b><div class="meta">Marked "the check could not run". Nothing goes up without being checked.</div></div><span class="pill quiet">Always on</span></div>
+      <div class="setting ac-row"><div><b>The post waits for a person</b><div class="meta">Marked "the check could not run". Nothing goes up without being checked${photoSwitch ? ', except photos while the photo check is off' : ''}.</div></div><span class="pill quiet">Always on</span></div>
       ${AUTO_NUMBERS.map(([k, t, about]) => `<div class="setting">
         <div><label for="acn-${k}">${esc(t)}</label><div class="meta">${esc(about)} ${esc(fromTo(k))}</div></div>
         <input id="acn-${k}" class="num" type="number" inputmode="numeric" autocomplete="off" data-num="${k}"${numAttrs(k)} value="${esc(numValue(s.when_check_cannot_run[k]))}">
@@ -3188,6 +3202,7 @@
       if (t.matches('.ac-ctl input')) { const st = t.parentElement.querySelector('.ac-state'); st.textContent = t.checked ? st.dataset.on : st.dataset.off; st.className = 'ac-state ' + (t.checked ? 'on' : 'off'); }
       if (t.dataset.kind) { draft.goes_up_by_itself[t.dataset.kind] = t.checked; const w = box.querySelector(`[data-warn="${t.dataset.kind}"]`); if (w) w.classList.toggle('hidden', !t.checked); }
       else if (t.dataset.person) draft.people[t.dataset.person] = t.checked;
+      else if (t.id === 'acPhotos') { draft.check_photos = t.checked; $('acPhotosOff').classList.toggle('hidden', t.checked); }
       else if (t.id === 'acEmail') draft.after_it_posts.email_me_a_list_each_day = t.checked;
       else if (t.name === 'acShow') draft.after_it_posts.show = t.value;
       else if (t.name && t.name.startsWith('acf-')) { const f = auto.flags[Number(t.name.slice(4))]; draft.flags[f.group][f.flag].action = t.value; }
