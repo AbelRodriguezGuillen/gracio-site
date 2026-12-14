@@ -50,6 +50,7 @@ input.otp.bad { border-color: #B3261E; border-width: 2px; }
 code { overflow-wrap: anywhere; }
 .review { align-items: flex-start; }
 .quote { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-tight) 0 0; }
+.shout { margin: var(--space-tight) 0 0; padding: var(--space-tight) var(--space-snug); border-radius: 12px; background: var(--teal-soft); overflow-wrap: anywhere; }
 .reply-state { flex: 1 1 100%; display: grid; gap: var(--space-tight); margin-top: var(--space-tight); padding-left: var(--space-snug); border-left: 2px solid var(--line); }
 .reply-state .pill { justify-self: start; }
 .pill.declined { background: #F9DEDC; }

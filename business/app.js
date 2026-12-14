@@ -741,6 +741,14 @@
     li.appendChild(el('strong', null, v.reviewer));
     li.appendChild(el('span', 'small', v.service + ' of 5 · ' + day(v.reviewed_at) + (v.verified ? ' · Verified visit' : '')));
     if (v.comment) li.appendChild(el('p', 'quote', v.comment));
+    // The private shout-out (Dec 14 2026, Abel): the reviewer thanked someone by name. Only the business and the
+    // reviewer see it; it is not on the review in the app.
+    if (v.shout_out) {
+      var shout = el('p', 'shout');
+      shout.appendChild(el('strong', null, 'Private shout-out: ' + v.shout_out));
+      shout.appendChild(el('span', 'small', ' Only you and the reviewer see this. It isn’t on the review.'));
+      li.appendChild(shout);
+    }
     var state = el('div', 'reply-state');
     li.appendChild(state);
     var takeBack = function (id, label, ask) {

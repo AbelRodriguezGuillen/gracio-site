@@ -12,7 +12,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-AofZWQX6KdqyL61rP8S3XaeRvBXHr3R/MVhV+98pm/0='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-SOu5cTGrVFNioMYdTbLUwaKOEJwVZgzMVSucWiDtceA='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -990,12 +990,13 @@
   const FLAG_NAMES = {
     threat: 'Threat', harassment: 'Harassment', hate: 'Hate', sexual: 'Sexual', spam: 'Spam or ad',
     personal_info: 'Personal info', serious_accusation: 'Serious accusation', not_a_review: 'Not a review',
+    named_person: 'Names someone',
   };
   // Every flag an automatic check can raise, by the name the Checks tab gives it (the same names as the database's
   // auto_check_flag_list(); the card replaces them with the server's own when an admin opens it).
   const AUTO_FLAGS = {
     threat: 'Threat', harassment: 'Harassment', hate: 'Hate', sexual: 'Sexual', spam: 'Spam or promotion', personal_info: 'Private details',
-    serious_accusation: 'Serious accusation', not_a_review: 'Not a review', retaliation: 'Pressure or retaliation', off_topic: 'Off topic',
+    serious_accusation: 'Serious accusation', not_a_review: 'Not a review', named_person: 'Names someone', retaliation: 'Pressure or retaliation', off_topic: 'Off topic',
     nudity: 'Nudity or sexual', violence: 'Violence or gore', hate_symbol: 'Hate symbols', private_details: 'Private documents or details',
     ad: 'Ads or spam', not_the_place: 'Not about the place',
   };
@@ -1834,7 +1835,7 @@
   // ---------- business replies (admins) ----------
   const REPLY_DECLINE = { not_respectful: 'Not respectful', private_info: 'Shares private details', off_topic: 'Not a reply to the review', promotion: 'Advertising or promotion', other: 'Other (write a note)' };
   const REPLY_STATUS = { approved: 'Shown', declined: 'Declined', replaced: 'Replaced by a newer reply', removed: 'Taken down' };
-  const REPLY_FLAGS = { threat: 'Threat', harassment: 'Harassment', hate: 'Hate', sexual: 'Sexual', spam: 'Spam or promotion', personal_info: 'Private details', serious_accusation: 'Serious accusation', retaliation: 'Pressure or retaliation', off_topic: 'Off topic' };
+  const REPLY_FLAGS = { threat: 'Threat', harassment: 'Harassment', hate: 'Hate', sexual: 'Sexual', spam: 'Spam or promotion', personal_info: 'Private details', serious_accusation: 'Serious accusation', named_person: 'Names someone', retaliation: 'Pressure or retaliation', off_topic: 'Off topic' };
 
   async function refreshReplyBadge() {
     if (!isAdmin) return;
