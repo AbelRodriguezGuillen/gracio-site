@@ -14,6 +14,15 @@
   var show = function (id, on) { $(id).hidden = on === false; };
   var hideAll = function () { ['signedOut', 'twoStep', 'home'].forEach(function (s) { $(s).hidden = true; }); };
   var setStatus = function (t) { $('status').textContent = t; };
+  // When the view changes, the keyboard and a screen reader go to its heading (or the button you came from), not back to the top of the page (WCAG 2.4.3).
+  // still: the page has just scrolled to the top on purpose, so focusing must not move it.
+  var focusTo = function (e, still) {
+    if (!e) return;
+    if (!/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && !e.hasAttribute('tabindex')) e.tabIndex = -1;
+    e.focus(still ? { preventScroll: true } : undefined);
+  };
+  // Says a result out loud without moving the keyboard (the visually hidden #announce, role="status").
+  var announce = function (t) { var a = $('announce'); if (!a) return; a.textContent = ''; setTimeout(function () { a.textContent = t; }, 50); };
   var el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   var day = function (t) { return t ? new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : ''; };
 
@@ -78,7 +87,9 @@
   function expired() {
     clearInterval(clockTimer);
     $('expiredTo').textContent = sentTo || '';
+    var wasIn = $('codeLive').contains(document.activeElement);
     show('codeLive', false); show('codeExpired');
+    if (wasIn) focusTo($('resendExpired'));
   }
   function clock() {
     var left = Math.max(0, Math.ceil((sentAt + CODE_LASTS - Date.now()) / 1000));
@@ -232,9 +243,11 @@
     }
   }
 
-  function loadMine() {
+  // back: { id, kind } when coming back from a business's reviews or details, so the keyboard returns to the button that opened them.
+  function loadMine(back) {
     sb.rpc('my_businesses').then(function (r) {
       var list = $('owned');
+      var returnTo = null;
       list.textContent = '';
       (r.data || []).forEach(function (b) {
         var li = el('li', 'card');
@@ -264,8 +277,10 @@
         daily.appendChild(document.createTextNode(' Email me when there are new reviews (once a day, at 10 AM)'));
         li.appendChild(daily);
         list.appendChild(li);
+        if (back && back.id === b.place_id) returnTo = back.kind === 'details' ? details : open;
       });
       show('ownedBox', !!(r.data && r.data.length));
+      if (back) focusTo(returnTo || $('status'));
     });
     sb.rpc('my_business_claims').then(function (r) {
       var list = $('claims');
@@ -323,6 +338,7 @@
       var closed = el('label', 'closed');
       var cb = el('input'); cb.type = 'checkbox'; cb.id = 'h-' + d[0] + '-closed';
       closed.appendChild(cb); closed.appendChild(document.createTextNode(' Closed'));
+      cb.setAttribute('aria-label', d[1] + ' closed'); // seven boxes all named "Closed" didn't say which day (WCAG 1.3.1)
       var from = el('input'); from.type = 'time'; from.id = 'h-' + d[0] + '-open'; from.value = '09:00'; from.setAttribute('aria-label', d[1] + ' opens');
       var to = el('input'); to.type = 'time'; to.id = 'h-' + d[0] + '-close'; to.value = '17:00'; to.setAttribute('aria-label', d[1] + ' closes');
       var dash = el('span', 'small', 'to');
@@ -347,13 +363,15 @@
     loadPicture();
     loadDetails();
     window.scrollTo(0, 0);
+    focusTo($('detailsTitle'), true);
   }
 
   $('detailsBack').onclick = function () {
+    var was = detailsPlace;
     detailsPlace = null;
     show('detailsBox', false);
     show('claimArea');
-    loadMine();
+    loadMine(was && { id: was.place_id, kind: 'details' });
   };
 
   function fillHours(h) {
@@ -616,7 +634,8 @@
     });
   }
 
-  function loadDetails() {
+  // sent: just after "Send changes", so the new state is also said out loud.
+  function loadDetails(sent) {
     var forPlace = detailsPlace;
     // How a waiting change is waiting is read alongside (it never fails: see loadPostChecks).
     Promise.all([sb.rpc('business_place_details', { p_place_id: forPlace.place_id }), loadPostChecks()]).then(function (both) {
@@ -653,6 +672,7 @@
           sb.rpc('withdraw_place_edit', { p_edit_id: d.pending_id }).then(function (w) {
             if (w.error) { back.disabled = false; alert(w.error.message); return; }
             loadDetails();
+            focusTo($('detailsTitle')); // Take back goes away with the changes
           });
         };
         st.appendChild(back);
@@ -664,6 +684,8 @@
       }
       show('detailsState', !!st.children.length);
       show('detailsForm', !d.pending_id);
+      var pill = st.querySelector('.pill');
+      if (sent === true) announce('Changes sent.' + (pill ? ' ' + pill.textContent + '.' : ''));
     });
   }
 
@@ -687,8 +709,9 @@
     sb.rpc('submit_place_edit', { p_place_id: detailsPlace.place_id, p_changes: changes, p_request_id: detailsReq }).then(function (r) {
       $('dSend').disabled = false;
       if (r.error) { err.textContent = r.error.message; return; }
-      loadDetails();
+      loadDetails(true);
       window.scrollTo(0, 0);
+      focusTo($('detailsTitle'), true); // the form is replaced by its state, so the keyboard would be lost
     });
   };
 
@@ -708,13 +731,15 @@
     show('reviewsBox');
     loadReviews();
     window.scrollTo(0, 0);
+    focusTo($('reviewsTitle'), true);
   }
 
   $('backToHome').onclick = function () {
+    var was = place;
     place = null;
     show('reviewsBox', false);
     show('claimArea');
-    loadMine(); // shows your businesses and claims again
+    loadMine(was && { id: was.place_id, kind: 'reviews' }); // shows your businesses and claims again
   };
 
   $('moreReviews').onclick = loadReviews;
@@ -759,7 +784,7 @@
         b.disabled = true;
         sb.rpc('withdraw_business_reply', { p_reply_id: id }).then(function (w) {
           if (w.error) { b.disabled = false; alert(w.error.message); return; }
-          refresh(li, v.review_id);
+          refresh(li, v.review_id, label === 'Take it down' ? 'Reply taken down.' : 'Reply taken back.');
         });
       };
       return b;
@@ -811,7 +836,7 @@
       sb.rpc('submit_business_reply', { p_review_id: v.review_id, p_body: body, p_request_id: req }).then(function (r) {
         send.disabled = false;
         if (r.error) { err.textContent = r.error.message; return; }
-        refresh(li, v.review_id);
+        refresh(li, v.review_id, 'Reply sent.');
       });
     };
     [label, text, count, send, err].forEach(function (x) { box.appendChild(x); });
@@ -819,14 +844,23 @@
   }
 
   // Shows one review again after a change (asks for this business's reviews and picks it out).
-  function refresh(li, reviewId) {
+  // said: what just happened, said out loud with the review's new state ("Reply sent.").
+  function refresh(li, reviewId, said) {
     var forPlace = place;
     Promise.all([sb.rpc('business_reviews', { p_place_id: forPlace.place_id, p_limit: 50, p_offset: 0 }), loadPostChecks()]).then(function (both) {
       var r = both[0];
       if (place !== forPlace || r.error) return;
       var v = (r.data || []).filter(function (x) { return x.review_id === reviewId; })[0];
-      if (v) li.replaceWith(reviewItem(v));
-      else openReviews(forPlace); // an older review: show the list again from the top
+      if (v) {
+        var next = reviewItem(v);
+        // On this review, or lost to the page when its button was greyed out while sending.
+        var a = document.activeElement, had = !a || a === document.body || li.contains(a);
+        li.replaceWith(next);
+        // The keyboard stays on this review (it was on the Send button, now gone), and its new state is said out loud.
+        if (had) focusTo(next.querySelector('button, textarea, a') || next);
+        var pills = next.querySelectorAll('.pill'), pill = pills[pills.length - 1];
+        if (said) announce(said + (pill ? ' ' + pill.textContent + '.' : ''));
+      } else openReviews(forPlace); // an older review: show the list again from the top
     });
   }
 
@@ -916,6 +950,7 @@
       setStatus('Claim sent. We’ll confirm it and email you when it’s decided.');
       loadMine();
       window.scrollTo(0, 0);
+      focusTo($('status'), true); // the form just closed under the keyboard
     });
   };
 

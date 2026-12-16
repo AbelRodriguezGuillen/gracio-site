@@ -133,6 +133,7 @@
     a.href = ph.full; a.target = '_blank'; a.rel = 'noopener';
     var img = document.createElement('img');
     img.src = ph.small || ph.full; img.alt = (TAGS[ph.tag] || 'Photo') + ' photo'; img.loading = 'lazy'; img.width = size; img.height = size;
+    a.setAttribute('aria-label', img.alt + ', full size, opens in a new tab');
     a.appendChild(img);
     return a;
   };
@@ -233,7 +234,13 @@
         }).catch(restart);
       } else restart();
     });
-    $('more').addEventListener('click', function () { shown += PAGE; draw(); });
+    $('more').addEventListener('click', function () {
+      var before = shown;
+      shown += PAGE; draw();
+      // On the last page the button hides under the keyboard: go to the first review it just showed (WCAG 2.4.3).
+      var first = $('more').hidden && $('reviewList').children[before];
+      if (first) { first.tabIndex = -1; first.focus(); }
+    });
     draw();
     return draw;
   }

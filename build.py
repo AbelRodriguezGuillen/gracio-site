@@ -3,7 +3,8 @@
 Run `python3 build.py` after editing anything in src/. Each src page starts with two lines:
   <!-- title: Page title -->
   <!-- description: One sentence for search results -->
-`{{butler}}` inserts the mascot (assets/mascot.webp, with a PNG for older browsers).
+`{{butler}}` inserts the mascot (assets/mascot.webp, with a PNG for older browsers); `{{butler_deco}}` the same with
+empty alt text, for where the page already describes it once.
 """
 import hashlib
 import pathlib, re
@@ -30,6 +31,8 @@ SITE = 'https://gracioapp.com'
 # The mascot artwork (Abel's final version; recolored Nov 22, 2026 to muted teal with a champagne bow tie, same as the app).
 BUTLER = ('<picture><source srcset="/assets/mascot.webp" type="image/webp">'
           '<img src="/assets/mascot.png" width="566" height="834" alt="Gracio\'s mascot, a teal butler with a bow tie holding a card marked G"></picture>')
+# The same picture where it is said once already on the page (the home page's closing): a screen reader skips it (WCAG 1.1.1).
+BUTLER_DECO = BUTLER.replace(' alt="Gracio\'s mascot, a teal butler with a bow tie holding a card marked G"', ' alt=""')
 NAV = [('/', 'Home'), ('/#how', 'How it works'), ('/support.html', 'Support'), ('/privacy.html', 'Privacy')]
 
 
@@ -62,7 +65,9 @@ def top(path):
     current = ' aria-current="page"'  # kept outside the f-string so older Pythons (before 3.12) can run this
     links = ''.join(f'<a href="{h}"{current if h == path else ""}>{label}</a>' for h, label in NAV)
     biz = ' aria-current="page"' if path == '/business/' else ''
-    return f'''<header class="top"><div class="wrap">
+    # The skip link (Dec 16, accessibility): the first Tab stop, to the page's <main id="main">.
+    return f'''<a class="skip-link" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
   <a class="brand" href="/" aria-label="Gracio home"><img src="/assets/mark.png?v={MARK_VERSION}" alt=""><span>Gracio</span></a>
   <nav class="nav-wide" aria-label="Main">{links}<a class="nav-cta" href="/business/"{biz}>For business</a></nav>
   <details class="nav-menu">
@@ -92,14 +97,20 @@ FOOT = '''<footer><div class="wrap">
 </html>
 '''.replace('{MARK_VERSION}', MARK_VERSION)
 
+def MAIN_ID(html):
+    """Gives the page's <main> the id the skip link points at (Dec 16), unless it already has one."""
+    return re.sub(r'<main(?=[\s>])(?![^>]*\sid=)', '<main id="main"', html, count=1)
+
+
 for src in sorted((ROOT / 'src').glob('*.html')):
     text = src.read_text()
     title = re.search(r'<!-- title: (.*?) -->', text).group(1)
     desc = re.search(r'<!-- description: (.*?) -->', text).group(1)
     robots = re.search(r'<!-- robots: (.*?) -->', text)  # e.g. noindex for shared-collection pages
-    body = re.sub(r'<!-- (title|description|robots): .*? -->\n?', '', text).replace('{{butler}}', BUTLER)
+    body = re.sub(r'<!-- (title|description|robots): .*? -->\n?', '', text).replace('{{butler_deco}}', BUTLER_DECO).replace('{{butler}}', BUTLER)
     body = re.sub(r'\{\{js:(\w+)\}\}', lambda m: js_version(m.group(1)), body)
     path = '/' if src.name == 'index.html' else f'/{src.name}'
+    body = MAIN_ID(body)
     (ROOT / src.name).write_text(head(title, desc, path, robots and robots.group(1)) + top(path) + body + FOOT)
     print('built', src.name)
 
@@ -117,6 +128,8 @@ _BIZ_ICONS_VERSION = hashlib.sha1((ROOT / 'business/icons.js').read_bytes()).hex
 _new = re.sub(r'src="/business/icons\.js(\?v=\w+)?"', f'src="/business/icons.js?v={_BIZ_ICONS_VERSION}"', _new)
 _new = re.sub(r'src="/assets/mark\.png(\?v=\w*)?"', f'src="/assets/mark.png?v={MARK_VERSION}"', _new)
 # Its header is the shared one (Nov 23: the phone Menu), with For business marked as the current page.
-_new = re.sub(r'<header class="top">.*?</header>\n(?:<script>document\.querySelectorAll\(\'\.nav-menu[^\n]*</script>\n|<script src="/assets/menu\.js[^\n]*</script>\n)*', lambda _m: top('/business/'), _new, count=1, flags=re.S)
+# Dec 16: the skip link before the header is part of it, so a rebuild replaces it rather than adding a second one.
+_new = re.sub(r'(?:<a class="skip-link"[^\n]*\n)?<header class="top">.*?</header>\n(?:<script>document\.querySelectorAll\(\'\.nav-menu[^\n]*</script>\n|<script src="/assets/menu\.js[^\n]*</script>\n)*', lambda _m: top('/business/'), _new, count=1, flags=re.S)
+_new = MAIN_ID(_new)
 if _new != _html:
     _biz.write_text(_new)

@@ -39,7 +39,7 @@
 /* The website is always light (Abel, Nov 19), whatever the device setting. */
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 84px; } /* keeps a focused link or a #section out from under the sticky header (WCAG 2.4.11) */
 body {
   margin: 0;
   background: var(--ice);
@@ -54,6 +54,15 @@ a:hover { text-decoration-thickness: 2px; }
 /* A page as wide as a website (1120 px); reading text keeps a comfortable line length inside it. */
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 var(--space-loose); }
 @media (min-width: 900px) { .wrap { padding: 0 var(--space-alt40); } }
+
+/* Skip link (Dec 16, accessibility, WCAG 2.4.1): the first Tab stop on every page jumps past the header to the
+   page's main part. Out of sight until a keyboard reaches it, so a mouse or a finger never sees it. */
+.skip-link {
+  position: absolute; left: var(--space-base); top: var(--space-tight); z-index: 20; transform: translateY(-300%);
+  background: var(--plum); color: var(--on-plum); border-radius: 999px; padding: var(--space-tight) var(--space-base);
+  font-size: var(--text-meta); line-height: var(--lh-meta); text-decoration: none;
+}
+.skip-link:focus { transform: none; }
 
 /* Header: a bar across the page, the same on every page. */
 .top { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -87,6 +96,7 @@ a:hover { text-decoration-thickness: 2px; }
   .nav-menu nav {
     position: absolute; left: 0; right: 0; top: 100%; flex-direction: column; align-items: stretch; gap: 0;
     background: var(--surface); border-bottom: 1px solid var(--line); padding: var(--space-tight) var(--space-base) var(--space-base); box-shadow: var(--lift);
+    max-height: calc(100dvh - 60px); overflow-y: auto; overscroll-behavior: contain; /* a short window (zoomed in, phone on its side) can still reach the last link */
   }
   .top .nav-menu nav a { padding: var(--space-base) var(--space-half); border-bottom: 1px solid var(--line); font-size: var(--text-body); line-height: var(--lh-body); }
   .top .nav-menu nav a.nav-cta { margin-top: var(--space-base); border-bottom: 0; text-align: center; padding: var(--space-snug) var(--space-base); }
@@ -304,7 +314,7 @@ footer .top-link { color: var(--ink-soft); font-weight: 500; text-decoration: no
 
 /* Open-source credits page */
 .credits { list-style: none; padding: 0; columns: 2 320px; column-gap: var(--space-section); font-size: var(--text-meta); line-height: var(--lh-meta); }
-.credits li { break-inside: avoid; margin: 0 0 var(--space-tight); }
+.credits li { break-inside: avoid; margin: 0 0 var(--space-tight); overflow-wrap: anywhere; } /* long links in a notice wrap, so a 320 px phone never scrolls sideways (Dec 16, WCAG 1.4.10) */
 .credits small { color: var(--ink-soft); }
 pre.license { white-space: pre-wrap; font: var(--text-caption)/var(--lh-caption) var(--sans); background: var(--surface); padding: var(--space-base) var(--space-base); border-radius: 14px; }
 
@@ -329,9 +339,9 @@ pre.license { white-space: pre-wrap; font: var(--text-caption)/var(--lh-caption)
 .biz .directions { justify-self: center; padding: var(--space-snug); }
 .biz .reviews h2 { font-size: var(--text-screen); line-height: var(--lh-screen); margin: 0 0 var(--space-snug); }
 .biz .search input { width: 100%; box-sizing: border-box; height: var(--size-control); border-radius: 23px; border: 1px solid var(--line); background: var(--surface); padding: 0 var(--space-base); font: var(--text-body)/var(--lh-body) var(--sans); color: var(--ink); }
-.biz .pickers { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-tight); margin: var(--space-tight) 0 var(--space-tight); }
+.biz .pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); /* minmax (Dec 16): the two menus share a 320 px phone instead of pushing the page sideways */ gap: var(--space-tight); margin: var(--space-tight) 0 var(--space-tight); }
 .biz .pickers label { display: grid; gap: var(--space-half); font: 700 var(--text-caption)/var(--lh-caption) var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
-.biz .pickers select { height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); padding: 0 var(--space-snug); font: var(--text-body)/var(--lh-body) var(--sans); color: var(--ink); text-transform: none; letter-spacing: 0; }
+.biz .pickers select { width: 100%; min-width: 0; /* each menu stays in its half on a 320 px phone (Dec 16) */ height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); padding: 0 var(--space-snug); font: var(--text-body)/var(--lh-body) var(--sans); color: var(--ink); text-transform: none; letter-spacing: 0; }
 .biz .review-count { color: var(--ink-soft); font-size: var(--text-meta); line-height: var(--lh-meta); margin: var(--space-tight) 0; }
 .biz .review-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-tight); }
 .biz .review-list li { background: var(--surface); border-radius: var(--card-radius); padding: var(--space-base); box-shadow: var(--lift); }
