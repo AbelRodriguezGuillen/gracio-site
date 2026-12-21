@@ -12,7 +12,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-SOu5cTGrVFNioMYdTbLUwaKOEJwVZgzMVSucWiDtceA='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-mHeGRiU02QizZxMNz62gOrB09UqiuSTbzbuH7t4+tFY='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -1542,7 +1542,9 @@
 
   // ---------- business details suggested by owners (admins) ----------
   const EDIT_DECLINE = { wrong_info: 'Doesn\'t look right', not_allowed: 'Not allowed on Gracio', promotion: 'Advertising or promotion', other: 'Other (write a note)' };
-  const EDIT_FIELDS = { phone: 'Phone', website: 'Website', about: 'Description', hours: 'Hours', picture: 'Business picture' };
+  const EDIT_FIELDS = { phone: 'Phone', website: 'Website', about: 'Description', hours: 'Hours', picture: 'Business picture',
+    // A fix from the member who added the business (Dec 21 2026): its name, category or address, with the pin picked.
+    name: 'Name', category: 'Category', address: 'Street', town: 'Town', state: 'State', zip: 'ZIP', lat: 'Latitude', lng: 'Longitude' };
   // A business's own picture, sent by its owner for approval (Dec 2). The file is in the private business-pictures
   // bucket; it shows here through a short-lived link. "Was" names what the business shows now.
   const BIZ_PICTURE_WAS = { initials_teal: 'Initials on teal', letter_ivory: 'Letter on ivory', category: 'Its category symbol', shopfront: 'A shop front' };
@@ -1787,13 +1789,15 @@
             <span class="title">${esc(r.place_name)}</span>
             ${r.town ? `<span class="meta">${esc(r.town)}</span>` : ''}
             ${r.source === 'member' ? '<span class="pill">From a member</span>' : ''}
+            ${r.source === 'fix' ? '<span class="pill">Fix from the member who added it</span>' : ''}
             ${open ? '' : `<span class="pill ${r.status === 'approved' ? '' : 'warn'}">${r.status === 'approved' ? 'Approved' : 'Declined'}</span>`}
           </div>
           ${heldLine(held, 'edit', r.id)}
-          <div class="meta">${esc(r.address || '')} · from ${esc(r.owner_name || (r.source === 'member' ? 'a member' : 'the owner'))} · ${esc(r.owner_email || 'no email')} · sent ${when(r.submitted_at)}${r.decided_at ? ' · decided ' + when(r.decided_at) : ''}</div>
+          <div class="meta">${esc(r.address || '')} · from ${esc(r.owner_name || (r.source === 'owner' ? 'the owner' : 'a member'))} · ${esc(r.owner_email || 'no email')} · sent ${when(r.submitted_at)}${r.decided_at ? ' · decided ' + when(r.decided_at) : ''}</div>
           <dl class="claim-facts edit-diff">
             ${Object.keys(r.changes || {}).map((k) => `<dt>${esc(EDIT_FIELDS[k] || k)}</dt><dd>${k === 'picture' ? bizPictureDiff(r) : k === 'hours' ? `<div class="hours-pair"><div class="was"><div class="hours-head">Was</div>${hoursTable((r.previous || {})[k])}</div><div class="now"><div class="hours-head">New</div>${hoursTable(r.changes[k])}</div></div>` : `<div class="was">Was: ${esc(fieldText(k, (r.previous || {})[k]))}</div><div class="now">New: ${esc(fieldText(k, r.changes[k]))}</div>`}${k === 'website' && r.changes[k] && /^https?:\/\//i.test(r.changes[k]) ? `<a href="${esc(r.changes[k])}" target="_blank" rel="noopener noreferrer nofollow">Open the website</a>` : ''}</dd>`).join('')}
           </dl>
+          ${r.source === 'fix' && r.changes && r.changes.lat != null ? `<div class="meta"><a href="${esc('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(r.changes.lat + ',' + r.changes.lng))}" target="_blank" rel="noopener">Check the new pin on Google Maps</a> (picked by the member from the app's address search)</div>` : ''}
           ${r.ai_check && Object.keys(r.ai_check).length ? `<div class="row">${replyCheck(r.ai_check)}</div>` : ''}
           ${!open && (r.decision_code || r.decision_note) ? `<div class="meta">${esc(r.decision_code ? (EDIT_DECLINE[r.decision_code] || r.decision_code) : '')}${r.decision_code && r.decision_note ? ' · ' : ''}${esc(r.decision_note || '')}</div>` : ''}
           ${open && r.source === 'member' && r.hours_by === 'owner' ? '<div class="meta">The owner set the hours shown now, and the owner\'s hours are used. Decline this one (or ask the owner to change them).</div>' : ''}
@@ -2516,12 +2520,17 @@
       const rows = await rpc('admin_suggestions', { p_status: status, p_limit: 100 });
       if (!rows.length) { list.innerHTML = `<div class="empty">No ${status === 'pending' ? 'suggestions waiting' : status + ' suggestions'}.</div>`; return; }
       const held = status === 'pending' ? await heldReasons() : new Map();
+      // Each change since it was sent (Dec 21 2026), and whether editing is installed here at all.
+      const edits = await suggestionEdits(rows.map((r) => r.id));
       list.innerHTML = rows.map((r) => {
         const place = [r.town, [r.state, r.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
         const where = [r.address, place].filter(Boolean).join(', ');
         // From the hidden list of public map data ("Find the business"): the server filled in the name, address and pin.
         const listed = r.location_source === 'listed' && r.lat != null && r.lng != null;
-        const geo = listed || (r.location_source === 'geocoded' && r.lat != null && r.lng != null);
+        // Typed in by staff when they edited it (Dec 21 2026).
+        const staffPin = r.location_source === 'staff' && r.lat != null && r.lng != null;
+        const geo = listed || staffPin || (r.location_source === 'geocoded' && r.lat != null && r.lng != null);
+        const changes = edits.rows.get(r.id) || [];
         const maps = geo
           ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(r.lat + ',' + r.lng)
           : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([r.name, where].filter(Boolean).join(' '));
@@ -2535,15 +2544,18 @@
             ${r.status === 'declined' ? '<span class="pill bad">Declined</span>' : ''}
             ${r.status === 'merged' ? '<span class="pill">Merged</span>' : ''}
             ${r.status === 'pending' ? '<span class="pill warn">Not verified yet</span>' : ''}
-            ${listed ? '<span class="pill">From public map data · exact pin</span>' : geo ? `<span class="pill${approx ? ' bad' : ''}">${approx ? 'Approximate location' : 'From address search'}</span>` : '<span class="pill">Typed by hand</span>'}
+            ${listed ? '<span class="pill">From public map data · exact pin</span>' : staffPin ? '<span class="pill">Pin set by staff</span>' : geo ? `<span class="pill${approx ? ' bad' : ''}">${approx ? 'Approximate location' : 'From address search'}</span>` : '<span class="pill">Typed by hand</span>'}
+            ${changes.some((x) => !x.by_staff) ? `<span class="pill new">${changes.some((x) => x.resent) ? 'Fixed and sent again' : 'Edited by the member'}</span>` : ''}
+            ${changes.some((x) => x.by_staff) ? '<span class="pill new">Edited by staff</span>' : ''}
           </div>
           <div class="title" style="margin-top:8px">${esc(r.name)}</div>
           <div class="meta">${esc(where)}${r.phone ? ' · ' + esc(fmtPhone(r.phone)) : ''}</div>
           ${heldLine(held, 'suggestion', r.id)}
+          ${changes.map(suggestionChangeBox).join('')}
           ${r.report_count ? `<div class="meta" style="color:var(--bad);font-weight:600;margin-top:6px">⚑ ${r.report_count} ${r.report_count === 1 ? 'report' : 'reports'}${r.report_count >= 2 ? ' · review recommended' : ''}</div>
           ${(r.report_reasons || []).map((x) => `<div class="comment">${esc(x)}</div>`).join('')}
           <div class="meta">Check the reports before approving or declining. Reports never hide a suggestion by themselves.</div>` : ''}
-          ${listed ? `<div class="meta">Picked from Gracio's list of Overture Maps public data. The name, address and pin were filled in by the server, not typed: ${esc(Number(r.lat).toFixed(5))}, ${esc(Number(r.lng).toFixed(5))}. The member confirmed the category.</div>` : geo ? `<div class="meta">Coordinates sent by the app from its address search (Gracio hasn't verified them, so check the pin): ${esc(Number(r.lat).toFixed(5))}, ${esc(Number(r.lng).toFixed(5))}${approx ? ' · only street or area level' : ''}</div>` : (pending ? '<div class="meta">No coordinates. Find it on Google Maps and paste them when you add it.</div>' : '')}
+          ${staffPin ? `<div class="meta">Coordinates typed in by staff when they edited it: ${esc(Number(r.lat).toFixed(5))}, ${esc(Number(r.lng).toFixed(5))}</div>` : listed ? `<div class="meta">Picked from Gracio's list of Overture Maps public data. The name, address and pin were filled in by the server, not typed: ${esc(Number(r.lat).toFixed(5))}, ${esc(Number(r.lng).toFixed(5))}. The member confirmed the category.</div>` : geo ? `<div class="meta">Coordinates sent by the app from its address search (Gracio hasn't verified them, so check the pin): ${esc(Number(r.lat).toFixed(5))}, ${esc(Number(r.lng).toFixed(5))}${approx ? ' · only street or area level' : ''}</div>` : (pending ? '<div class="meta">No coordinates. Find it on Google Maps and paste them when you add it.</div>' : '')}
           ${r.note ? `<div class="comment">“${esc(r.note)}”</div>` : ''}
           <div class="meta">From ${esc(r.submitter_name)} · ${when(r.created_at)}${r.reviewed_at ? ' · decided ' + when(r.reviewed_at) : ''}</div>
           ${pending ? '<div class="meta"><b>Pending business approval</b></div>' : ''}
@@ -2554,12 +2566,14 @@
             ${pending ? `
             <button class="btn primary" data-act="approve"${geo ? ` data-lat="${esc(r.lat)}" data-lng="${esc(r.lng)}" data-approx="${approx ? '1' : ''}"` : ''}>Add to Gracio</button>
             ${geo && !listed ? '<button class="btn" data-act="approve" data-other="1">Add with other coordinates</button>' : ''}
+            ${edits.ok ? '<button class="btn" data-act="edit">Edit</button>' : ''}
             <button class="btn" data-act="merge">Merge into a business on Gracio</button>
             <button class="btn" data-act="decline">Decline</button>` : ''}
           </div>
+          ${pending ? `<div class="sedit hidden" data-row="${esc(JSON.stringify({ name: r.name, category: r.category, address: r.address, unit: r.unit, town: r.town, state: r.state, zip: r.zip, phone: r.phone, note: r.note, submitter: r.submitter_name, geo }))}"></div>` : ''}
         </div>`;
       }).join('');
-      list.querySelectorAll('[data-act]').forEach((b) => b.onclick = () => (b.dataset.act === 'merge' ? mergeSuggestion(b) : decideSuggestion(b)));
+      list.querySelectorAll('[data-act]').forEach((b) => b.onclick = () => (b.dataset.act === 'merge' ? mergeSuggestion(b) : b.dataset.act === 'edit' ? openSuggestionEdit(b) : decideSuggestion(b)));
       list.querySelectorAll('[data-reviews]').forEach((a) => a.onclick = (ev) => { ev.preventDefault(); showSuggestionReviews(a.dataset.reviews); });
       list.querySelectorAll('[data-dupes]').forEach((a) => a.onclick = (ev) => { ev.preventDefault(); showSuggestionDupes(a.dataset.dupes); });
       if ($('suggestionStatus').value === 'pending') bulkify(list, BULK.suggestions);
@@ -2588,6 +2602,118 @@
       const label = { pending: 'Waiting in Reviews', approved: 'Approved', declined: 'Declined' };
       box.innerHTML = rows.length ? rows.map((x) => `<div class="comment">${stars(x.service)} ${esc(ratingName(x.service))} · ${esc(x.author_name)} · ${when(x.created_at)} · <b>${esc(label[x.entry_status] || x.entry_status)}</b>${x.published ? ' · public' : ' · not public'}${x.comment ? '<br>“' + esc(x.comment) + '”' : ''}</div>`).join('') : '<div class="meta">No reviews.</div>';
     } catch (e) { box.innerHTML = `<div class="meta">${esc(e.message)}</div>`; }
+  }
+
+  // ---------- editing a suggestion (Dec 21 2026; 20270404120000_suggestion_editing.sql) ----------
+  // Each change, by suggestion. ok is false where editing isn't installed (the page then shows no Edit button).
+  async function suggestionEdits(ids) {
+    const rows = new Map();
+    try {
+      for (const e of await rpc('admin_suggestion_edits', { p_ids: ids })) {
+        if (!rows.has(e.submission_id)) rows.set(e.submission_id, []);
+        rows.get(e.submission_id).push(e);
+      }
+      await categories().catch(() => {}); // for the category's name in a change
+      return { ok: true, rows };
+    } catch { return { ok: false, rows }; }
+  }
+  let categoryList = null; // [{ key, label }], read once
+  async function categories() {
+    if (!categoryList) {
+      const { data, error } = await sb.from('categories').select('key, label').order('label');
+      if (error) throw new Error(error.message);
+      categoryList = data || [];
+    }
+    return categoryList;
+  }
+  const categoryName = (k) => (categoryList || []).find((c) => c.key === k)?.label || k;
+  const SUGGESTION_FIELDS = { name: 'Name', category: 'Category', address: 'Street', unit: 'Unit', town: 'Town', state: 'State', zip: 'ZIP', phone: 'Phone', note: 'Note', location: 'Pin' };
+  const PIN_FROM = { geocoded: 'from the address search', listed: 'from public map data', staff: 'set by staff' };
+  function suggestionValue(k, v) {
+    if (k === 'location') return !v || v.lat == null ? 'none' : `${Number(v.lat).toFixed(5)}, ${Number(v.lng).toFixed(5)} (${PIN_FROM[v.source] || v.source})`;
+    if (k === 'category') return categoryName(v);
+    if (k === 'phone') return v ? fmtPhone(v) : '(none)';
+    return v === null || v === undefined || v === '' ? '(none)' : String(v);
+  }
+  // "Leidy R. changed it · Dec 20 at 10:31 PM", then what was and what is.
+  function suggestionChangeBox(e) {
+    return `<div class="claim-call">
+      <div><b>${esc(e.editor_name)} ${e.resent ? 'fixed it and sent it again' : 'changed it'}</b> · ${when(e.created_at)}</div>
+      <dl class="claim-facts edit-diff">${Object.keys(e.changes || {}).map((k) => `<dt>${esc(SUGGESTION_FIELDS[k] || k)}</dt><dd><div class="was">Was: ${esc(suggestionValue(k, (e.previous || {})[k]))}</div><div class="now">New: ${esc(suggestionValue(k, e.changes[k]))}</div></dd>`).join('')}</dl>
+      ${e.by_staff ? '' : '<div class="meta">The automatic check ran again on the new version.</div>'}
+    </div>`;
+  }
+  // +12015550123 shown as (201) 555-0123 is saved back unchanged; other numbers as 10 digits become +1.
+  function phoneToSave(typed, saved) {
+    const t = typed.trim();
+    if (t === fmtPhone(saved) || t === saved) return saved || '';
+    const d = t.replace(/\D/g, '');
+    if (d.length === 10) return '+1' + d;
+    if (d.length === 11 && d[0] === '1') return '+' + d;
+    return t;
+  }
+  // Edit: the card's details become a form (the mockups' A2). Save keeps it waiting; Save and add puts it on Gracio.
+  async function openSuggestionEdit(btn) {
+    const card = btn.closest('.card');
+    const box = card.querySelector('.sedit');
+    if (!box) return;
+    const r = JSON.parse(box.dataset.row);
+    let cats;
+    try { cats = await categories(); } catch (e) { toast(e.message); return; }
+    const f = (label, key, value, extra = '') => `<label>${label}</label><input data-f="${key}" value="${esc(value)}" ${extra}>`;
+    box.innerHTML = `<h3 style="margin-top:12px">Edit suggestion</h3>
+      <div class="meta">Fix it before you add it. Your changes go in the Changes tab, with who made them.</div>
+      ${f('Name', 'name', r.name, 'maxlength="60"')}
+      <label>Category</label><select data-f="category">${cats.map((c) => `<option value="${esc(c.key)}"${c.key === r.category ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select>
+      ${f('Street address', 'address', r.address, 'maxlength="80"')}
+      ${f('Unit, suite, floor', 'unit', r.unit, 'maxlength="20"')}
+      ${f('Town', 'town', r.town, 'maxlength="40"')}
+      ${f('State', 'state', r.state, 'maxlength="20"')}
+      ${f('ZIP', 'zip', r.zip, 'maxlength="10"')}
+      ${f('Phone', 'phone', fmtPhone(r.phone), 'maxlength="20"')}
+      ${f('Coordinates (optional)', 'coords', '', 'placeholder="Paste from Google Maps, like 40.9389, -73.9952"')}
+      <div class="meta">${r.geo ? 'Leave empty to keep the pin it has. Changing the address with no coordinates here takes the old pin off.' : 'Paste them now, or when you add it.'}</div>
+      ${r.note ? `<div class="claim-note"><b>Note from the member</b><div class="said">“${esc(r.note)}”</div><div class="meta">Members' notes can't be edited.</div></div>` : ''}
+      <label class="check"><input type="checkbox" data-f="tell" checked> Tell ${esc(r.submitter)} what I changed (Inbox only)</label>
+      <div class="actions">
+        <button class="btn primary" data-save="keep">Save</button>
+        <button class="btn" data-save="add">Save and add to Gracio</button>
+        <button class="btn" data-save="cancel">Cancel</button>
+      </div>`;
+    box.classList.remove('hidden');
+    card.querySelector('.actions').classList.add('hidden');
+    box.querySelectorAll('[data-save]').forEach((b) => b.onclick = () => saveSuggestionEdit(card, r, b.dataset.save));
+  }
+  async function saveSuggestionEdit(card, r, how) {
+    const box = card.querySelector('.sedit');
+    if (how === 'cancel') { loadSuggestions(); return; }
+    const v = (k) => box.querySelector(`[data-f="${k}"]`).value;
+    let lat = null, lng = null;
+    const raw = v('coords').trim();
+    if (raw) {
+      const m = raw.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+      if (!m) { toast('Couldn’t read coordinates. Use the form 40.9389, -73.9952.'); return; }
+      lat = Number(m[1]); lng = Number(m[2]);
+    }
+    const add = how === 'add';
+    if (add && !confirm('Save these changes and add it to Gracio?\n\nIt shows up for everyone, and the person who suggested it gets a message that it is on Gracio.')) return;
+    box.querySelectorAll('button').forEach((b) => b.disabled = true);
+    try {
+      const out = await rpc('admin_edit_suggestion', {
+        p_id: card.dataset.id, p_name: v('name'), p_category: v('category'), p_town: v('town'), p_address: v('address'),
+        p_unit: v('unit'), p_state: v('state'), p_zip: v('zip'), p_phone: phoneToSave(v('phone'), r.phone || ''),
+        p_lat: lat, p_lng: lng,
+        // Added at once: the "on Gracio" message names the new details, so no second message.
+        p_tell: !add && box.querySelector('[data-f="tell"]').checked,
+      });
+      if (add) {
+        await rpc('admin_decide_suggestion', { p_id: card.dataset.id, p_decision: 'approve', p_lat: lat, p_lng: lng });
+        toast('Saved and added to Gracio');
+      } else {
+        toast(out && out.status === 'unchanged' ? 'Nothing changed' : 'Saved');
+      }
+      loadSuggestions(); refreshReportBadge();
+    } catch (e) { toast(e.message); box.querySelectorAll('button').forEach((b) => b.disabled = false); }
   }
 
   // Merge a suggestion into a business already on Gracio: search by name, pick one by number.
