@@ -12,7 +12,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-0o7j5bfibkjVFWngl0fPItdBdBUruXFwnzVr65izA2w='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-om0KCUqM/Ck84c5O36EYMivw/tKc93GwW3XC5xUzwpo='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -273,6 +273,7 @@
     <button data-tab="replies" class="admin-only hidden">Replies<span id="replyBadge" class="badge hidden"></span></button>
     <button data-tab="edits" class="admin-only hidden">Details<span id="editBadge" class="badge hidden"></span></button>
     <button data-tab="pictures" class="admin-only hidden">Pictures<span id="pictureBadge" class="badge hidden"></span></button>
+    <button data-tab="posts" class="admin-only hidden">Posts</button>
     <button data-tab="feedback" class="admin-only hidden">Feedback<span id="feedbackBadge" class="badge hidden"></span></button>
     <button data-tab="words">Words</button>
     <button data-tab="photos">Photos<span id="photoBadge" class="badge hidden"></span></button>
@@ -465,6 +466,17 @@
     <p id="pictureHelp" class="meta"></p>
     <div id="picturesList"></div>
     <div id="coversList"></div>
+  </section>
+
+  <!-- Posts: "From Gracio" in the app's Local News (admins only, Dec 28 2026) -->
+  <section id="tab-posts" class="hidden">
+    <div class="toolbar">
+      <span class="meta">What Gracio writes itself, shown as “From Gracio” in Local News. The weekly “Just added to Gracio” post makes itself. A draft shows only here.</span>
+      <button id="postNew" class="btn primary">New post</button>
+      <button class="btn" data-refresh="posts">Refresh</button>
+    </div>
+    <div id="postEditor"></div>
+    <div id="postsList"></div>
   </section>
 
   <!-- Feedback from the app's Menu (admins only) -->
@@ -834,7 +846,7 @@
 
   $('signOut').onclick = async () => {
     await sb.auth.signOut();
-    hide('tabs', 'signOut', 'notMod', 'twoStep', 'tab-reviews', 'tab-reports', 'tab-comments', 'tab-declined', 'tab-accounts', 'tab-users', 'tab-suggestions', 'tab-words', 'tab-photos', 'tab-metrics', 'tab-emails', 'tab-security', 'tab-checkins', 'tab-claims', 'tab-replies', 'tab-edits', 'tab-pictures', 'tab-feedback', 'tab-changes', 'tab-switches', 'tab-checks');
+    hide('tabs', 'signOut', 'notMod', 'twoStep', 'tab-reviews', 'tab-reports', 'tab-comments', 'tab-declined', 'tab-accounts', 'tab-users', 'tab-suggestions', 'tab-words', 'tab-photos', 'tab-metrics', 'tab-emails', 'tab-security', 'tab-checkins', 'tab-claims', 'tab-replies', 'tab-edits', 'tab-pictures', 'tab-posts', 'tab-feedback', 'tab-changes', 'tab-switches', 'tab-checks');
     $('autoCard').innerHTML = '';
     $('autoPostedList').innerHTML = '';
     auto = null;
@@ -848,6 +860,8 @@
     $('repliesList').innerHTML = '';
     $('editsList').innerHTML = '';
     $('feedbackList').innerHTML = '';
+    $('postEditor').innerHTML = '';
+    $('postsList').innerHTML = '';
     isAdmin = false;
     document.querySelectorAll('.admin-only').forEach((el) => el.classList.add('hidden'));
     $('who').textContent = '';
@@ -927,10 +941,10 @@
   }
 
   // ---------- tabs ----------
-  const loaders = { reviews: loadReviews, reports: loadReports, comments: () => loadComments(true), declined: () => loadDeclined(true), users: () => loadUsers(true), accounts: loadAccounts, suggestions: loadSuggestions, words: loadWords, photos: loadPhotosTab, metrics: loadMetrics, emails: loadEmails, security: loadSecurity, checkins: loadCheckins, claims: loadClaims, replies: loadReplies, edits: loadEdits, pictures: loadPictures, feedback: loadFeedback, changes: () => loadChanges(true), switches: () => { loadSwitches(); loadAppRelease(); }, checks: () => { if (!autoChanged()) loadAutoCard(); loadAutoPosted(); } }; // (changes not saved yet on the card are kept)
+  const loaders = { reviews: loadReviews, reports: loadReports, comments: () => loadComments(true), declined: () => loadDeclined(true), users: () => loadUsers(true), accounts: loadAccounts, suggestions: loadSuggestions, words: loadWords, photos: loadPhotosTab, metrics: loadMetrics, emails: loadEmails, security: loadSecurity, checkins: loadCheckins, claims: loadClaims, replies: loadReplies, edits: loadEdits, pictures: loadPictures, posts: loadPosts, feedback: loadFeedback, changes: () => loadChanges(true), switches: () => { loadSwitches(); loadAppRelease(); }, checks: () => { if (!autoChanged()) loadAutoCard(); loadAutoPosted(); } }; // (changes not saved yet on the card are kept)
   function openTab(name) {
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-    ['reviews', 'reports', 'comments', 'declined', 'users', 'accounts', 'suggestions', 'words', 'photos', 'metrics', 'emails', 'security', 'checkins', 'claims', 'replies', 'edits', 'pictures', 'feedback', 'changes', 'switches', 'checks'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== name));
+    ['reviews', 'reports', 'comments', 'declined', 'users', 'accounts', 'suggestions', 'words', 'photos', 'metrics', 'emails', 'security', 'checkins', 'claims', 'replies', 'edits', 'pictures', 'posts', 'feedback', 'changes', 'switches', 'checks'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== name));
     clearBulk();
     $('autoBar').classList.toggle('hidden', !(name === 'checks' && autoChanged())); // the Checks tab's "not saved yet" bar
     loaders[name]();
@@ -1690,6 +1704,155 @@
       card.remove();
     } catch (e) { btn.disabled = false; toast(e.message); }
   }
+
+  // ---------- posts: "From Gracio" in Local News (admins only, Dec 28 2026) ----------
+  const POST_DRAWINGS = { bowties: 'Bow ties', route: 'A route', medals: 'Game medals' };
+  let posts = [];
+
+  async function loadPosts() {
+    const list = $('postsList');
+    $('postEditor').innerHTML = '';
+    list.innerHTML = '<div class="empty">Loading…</div>';
+    try {
+      posts = await rpc('admin_gracio_posts');
+      list.innerHTML = posts.length ? posts.map((p) => `<div class="card" data-post="${esc(p.id)}">
+          <div class="row"><span class="title">${esc(p.title)}</span>${p.published_at ? `<span class="pill">Up since ${esc(when(p.published_at))}</span>` : '<span class="pill warn">Draft</span>'}</div>
+          <div class="meta">${esc(p.line)}</div>
+          <div class="comment">${esc(p.body)}</div>
+          ${(p.places || []).length ? `<div class="meta">Links to ${esc((p.places || []).map((x) => x.name).join(', '))}</div>` : ''}
+          <div class="actions">
+            <button class="btn" data-edit>Edit</button>
+            <button class="btn${p.published_at ? '' : ' primary'}" data-put="${p.published_at ? '' : '1'}">${p.published_at ? 'Take down (keep as a draft)' : 'Publish'}</button>
+            <button class="btn danger" data-drop>Delete</button>
+          </div>
+        </div>`).join('') : '<div class="empty">No posts yet.</div>';
+      const of = (b) => posts.find((p) => p.id === b.closest('.card').dataset.post);
+      list.querySelectorAll('[data-edit]').forEach((b) => b.onclick = () => editPost(of(b)));
+      list.querySelectorAll('[data-put]').forEach((b) => b.onclick = async () => {
+        const p = of(b), up = b.dataset.put === '1';
+        if (!confirm(up ? `Publish “${p.title}”? Everyone sees it in Local News.` : `Take “${p.title}” down? It stays here as a draft.`)) return;
+        b.disabled = true;
+        try { await savePost(p, up); toast(up ? 'Published' : 'Taken down'); loadPosts(); } catch (e) { b.disabled = false; toast(e.message); }
+      });
+      list.querySelectorAll('[data-drop]').forEach((b) => b.onclick = async () => {
+        const p = of(b);
+        if (!confirm(`Delete “${p.title}” for good?`)) return;
+        b.disabled = true;
+        try { const r = await rpc('admin_delete_gracio_post', { p_id: p.id }); await dropPostPicture(r && r.unused); toast('Deleted'); loadPosts(); } catch (e) { b.disabled = false; toast(e.message); }
+      });
+    } catch (e) { list.innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
+  }
+
+  const dropPostPicture = async (name) => { if (name) await sb.storage.from('gracio-posts').remove([name]).catch(() => {}); };
+
+  async function savePost(p, publish) {
+    const r = await rpc('admin_save_gracio_post', { p_id: p.id || null, p_title: p.title, p_line: p.line, p_body: p.body, p_place_ids: (p.places || []).map((x) => x.id), p_picture: p.picture || null, p_credit: p.credit || '', p_drawing: p.drawing || 'bowties', p_publish: publish });
+    await dropPostPicture(r && r.unused);
+    return r;
+  }
+
+  // A picture from this device, at most 1200 wide, as a JPEG under the bucket's 1 MB.
+  async function postJpeg(file) {
+    const img = await createImageBitmap(file).catch(() => { throw new Error('That picture can’t be read. Try a JPEG or PNG.'); });
+    const k = Math.min(1, 1200 / img.width, 1600 / img.height);
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0, c.width, c.height);
+    for (const q of [0.85, 0.7, 0.5]) {
+      const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', q));
+      if (blob && blob.size <= 1048576) return blob;
+    }
+    throw new Error('That picture is too large.');
+  }
+
+  function editPost(from) {
+    const p = from ? { ...from, places: [...(from.places || [])] } : { id: null, title: '', line: '', body: '', places: [], picture: null, credit: '', drawing: 'bowties', published_at: null };
+    let file = null;
+    const box = $('postEditor');
+    box.innerHTML = `<div class="card">
+      <div class="title">${p.id ? 'Edit the post' : 'New post'}</div>
+      <label for="postTitle">Title</label><input id="postTitle" maxlength="80">
+      <label for="postLine">Short line under the title on the card</label><input id="postLine" maxlength="90">
+      <label for="postBody">Words (leave an empty line between paragraphs)</label><textarea id="postBody" class="ac-text" rows="8" maxlength="4000"></textarea>
+      <label for="postSearch">Businesses it links to (up to 10)</label>
+      <div class="row"><input id="postSearch" style="flex:1;width:auto" placeholder="Search by name"><button class="btn" data-find>Search</button></div>
+      <div id="postHits"></div><div id="postPlaces"></div>
+      <label for="postFile">Picture (only one you may use; otherwise the first business’s picture, or the drawing)</label>
+      <div id="postPicture"></div>
+      <input id="postFile" type="file" accept="image/jpeg,image/png,image/webp">
+      <label for="postCredit">Whose picture it is (optional, shown under the post)</label><input id="postCredit" maxlength="80">
+      <label for="postDrawing">Drawing, when there is no picture</label>
+      <select id="postDrawing">${Object.entries(POST_DRAWINGS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
+      <div class="actions">
+        <button class="btn primary" data-save="1">${p.published_at ? 'Save' : 'Publish'}</button>
+        <button class="btn" data-save="">${p.published_at ? 'Take down and save' : 'Save as a draft'}</button>
+        <button class="btn" data-cancel>Cancel</button>
+      </div>
+    </div>`;
+    $('postTitle').value = p.title; $('postLine').value = p.line; $('postBody').value = p.body; $('postCredit').value = p.credit || ''; $('postDrawing').value = p.drawing || 'bowties';
+    const places = () => {
+      $('postPlaces').innerHTML = p.places.map((x, i) => `<div class="row" style="margin-top:8px"><span class="pill">${esc(x.name)}${x.town ? ', ' + esc(x.town) : ''}</span><button class="btn" data-off="${i}" aria-label="Take ${esc(x.name)} out">Take out</button></div>`).join('');
+      $('postPlaces').querySelectorAll('[data-off]').forEach((b) => b.onclick = () => { p.places.splice(Number(b.dataset.off), 1); places(); });
+    };
+    const picture = async () => {
+      $('postPicture').innerHTML = file ? `<p class="meta">New picture: ${esc(file.name)}</p>` : p.picture ? '<div class="photos"><figure><img alt="The post’s picture"></figure></div><button class="btn" data-nopic>Remove the picture</button>' : '';
+      const off = $('postPicture').querySelector('[data-nopic]');
+      if (!off) return;
+      off.onclick = () => { p.picture = null; picture(); };
+      const { data } = await sb.storage.from('gracio-posts').createSignedUrl(p.picture, 300).catch(() => ({ data: null }));
+      const img = $('postPicture') && $('postPicture').querySelector('img');
+      if (img && data && data.signedUrl) img.src = data.signedUrl;
+    };
+    places(); picture();
+    $('postFile').onchange = (e) => { file = e.target.files[0] || null; picture(); };
+    const find = async () => {
+      const q = $('postSearch').value.trim();
+      if (!q) return;
+      try {
+        const hits = await rpc('suggest_places', { p_query: q, p_limit: 8 });
+        $('postHits').innerHTML = hits.length ? hits.map((h, i) => `<div class="row" style="margin-top:8px"><span>${esc(h.name)} <span class="meta">${esc([h.address, h.town].filter(Boolean).join(', '))}</span></span><button class="btn" data-hit="${i}" aria-label="Add ${esc(h.name)}">Add</button></div>`).join('') : '<p class="meta">No business on Gracio matches that.</p>';
+        $('postHits').querySelectorAll('[data-hit]').forEach((b) => b.onclick = () => {
+          const h = hits[Number(b.dataset.hit)];
+          if (p.places.some((x) => x.id === h.place_id)) { toast('Already in the post.'); return; }
+          if (p.places.length >= 10) { toast('Up to 10 businesses.'); return; }
+          p.places.push({ id: h.place_id, name: h.name, town: h.town });
+          $('postHits').innerHTML = ''; $('postSearch').value = '';
+          places();
+        });
+      } catch (e) { toast(e.message); }
+    };
+    box.querySelector('[data-find]').onclick = find;
+    $('postSearch').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); find(); } };
+    box.querySelector('[data-cancel]').onclick = () => { box.innerHTML = ''; };
+    box.querySelectorAll('[data-save]').forEach((b) => b.onclick = async () => {
+      const up = b.dataset.save === '1';
+      Object.assign(p, { title: $('postTitle').value.trim(), line: $('postLine').value.trim(), body: $('postBody').value.trim(), credit: $('postCredit').value.trim(), drawing: $('postDrawing').value });
+      if (!p.title || !p.body) { toast('A post needs a title and words.'); return; }
+      if (up && !p.published_at && !confirm(`Publish “${p.title}”? Everyone sees it in Local News.`)) return;
+      box.querySelectorAll('button').forEach((x) => x.disabled = true);
+      let sent = null;
+      try {
+        if (file) {
+          const blob = await postJpeg(file);
+          sent = `${crypto.randomUUID()}.jpg`;
+          const { error } = await sb.storage.from('gracio-posts').upload(sent, blob, { contentType: 'image/jpeg' });
+          if (error) { sent = null; throw error; }
+        }
+        await savePost(sent ? { ...p, picture: sent } : p, up);
+        toast(up ? (p.published_at ? 'Saved' : 'Published') : 'Saved as a draft');
+        loadPosts();
+      } catch (e) {
+        await dropPostPicture(sent); // the post wasn't saved, so nothing points at it
+        box.querySelectorAll('button').forEach((x) => x.disabled = false);
+        toast(e.message);
+      }
+    });
+    box.scrollIntoView({ block: 'start' });
+    $('postTitle').focus();
+  }
+  $('postNew').onclick = () => editPost(null);
 
   // ---------- feedback (admins only) ----------
   const FEEDBACK_KIND = { idea: 'Idea', problem: 'Something\'s broken', question: 'Question', other: 'Other' };
