@@ -12,7 +12,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-om0KCUqM/Ck84c5O36EYMivw/tKc93GwW3XC5xUzwpo='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-tM+k96f0LnVK3xlQL5TlwMAmq0mrzICHLvyhNd/68Mo='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -1083,6 +1083,7 @@
           ${(r.photos || []).length ? `<div class="photos">${r.photos.map((p, i) => `
             <figure>
               ${urls.get(p.path) ? `<a href="${esc(urls.get(p.path))}" target="_blank" rel="noopener"><img src="${esc(urls.get(p.path))}" alt="Photo ${i + 1}"></a>` : '<div class="meta">Couldn’t load</div>'}
+              ${p.caption ? `<div data-caption>“${esc(p.caption)}”</div>` : ''}
               <div class="meta">${esc(PHOTO_TYPES[p.tag] || p.tag || '')}</div>
               <label><input type="checkbox" data-photo="${esc(p.id)}"> Leave out</label>
             </figure>`).join('')}</div>` : ''}
@@ -2548,6 +2549,7 @@
           ${heldLine(held, 'place_photo', r.photo_id)}
           <div class="meta">Added by ${esc(r.author_name)} · ${when(r.created_at)} · ${esc(PHOTO_TYPES[r.tag] || r.tag || '')}${r.width && r.height ? ` · ${fmt(r.width)} × ${fmt(r.height)}` : ''}</div>
           <div class="photos"><figure>${urls.get(r.path) ? `<a href="${esc(urls.get(r.path))}" target="_blank" rel="noopener"><img src="${esc(urls.get(r.path))}" alt="Photo of ${esc(r.place_name)}"></a>` : '<div class="meta">Couldn’t load</div>'}</figure></div>
+          ${r.caption ? `<div data-caption>Caption: “${esc(r.caption)}”</div>` : ''}
           ${view === 'pending' ? `
           <input data-f="reason" placeholder="Reason, if you decline (the person sees it)" maxlength="200" aria-label="Reason for declining">
           <div class="actions"><button class="btn primary" data-pp="approve">Approve</button><button class="btn danger" data-pp="decline">Decline</button></div>`
