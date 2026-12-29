@@ -10,6 +10,18 @@
     learning: 'Classes & child care', misc: 'Other' };
   var $ = function (id) { return document.getElementById(id); };
   var id = decodeURIComponent(location.hash.slice(1));
+  // An invite to add to someone's collection (#join-<code>): opened in the app, where you sign in and say yes. The
+  // page asks the server nothing, so it can't name the collection.
+  var invite = /^join-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(id);
+  if (invite) {
+    document.title = 'You’re invited · Gracio';
+    $('name').textContent = 'You’re invited';
+    $('meta').textContent = 'Someone invited you to add places to their collection on Gracio.';
+    $('openLink').href = 'gracio://join/' + invite[1];
+    $('openLink').textContent = 'Open the invite in the app';
+    $('open').hidden = false;
+    return;
+  }
   var gone = function () {
     $('name').textContent = 'Not available';
     $('meta').textContent = 'This collection isn’t available. It may have been made private or deleted.';
