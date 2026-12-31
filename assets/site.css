@@ -338,6 +338,10 @@ pre.license { white-space: pre-wrap; font: var(--text-caption)/var(--lh-caption)
 .biz .review-top { display: flex; justify-content: space-between; gap: var(--space-tight); }
 .biz .review-top span { color: var(--ink-soft); font-size: var(--text-meta); line-height: var(--lh-meta); }
 .biz .review-rate { display: flex; align-items: center; gap: var(--space-tight); font-size: var(--text-meta); line-height: var(--lh-meta); font-weight: 600; margin: var(--space-half) 0; }
+/* How an order was had (Dec 31 2026): Ate there, Picked up or Delivery, as the app's tag. Also on the business dashboard. */
+.biz .review-rate { flex-wrap: wrap; }
+.order-tag { font: 700 var(--text-caption)/var(--lh-caption) var(--sans); color: var(--teal); background: var(--teal-soft); border-radius: 999px; padding: var(--space-half) var(--space-snug); white-space: nowrap; }
+.order-tag[hidden] { display: none; }
 .biz .review-list p { margin: var(--space-tight) 0 0; font-size: var(--text-body); line-height: var(--lh-body); overflow-wrap: anywhere; }
 .biz .review-list mark { background: var(--teal-soft); color: var(--ink); border-radius: 4px; padding: 0 2px; }
 .biz .review-list .helpful { color: var(--ink-soft); font-size: var(--text-meta); line-height: var(--lh-meta); }

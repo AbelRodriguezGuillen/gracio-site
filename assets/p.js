@@ -16,11 +16,14 @@
     result: 'Result', onTime: 'On time', pricing: 'Honest pricing', firstTime: 'Done right first time', communication: 'Communication',
     equipment: 'Equipment', comfort: 'Comfort', professionalism: 'Professionalism' };
   var WORDS = ['Rude', 'Cold', 'Fine', 'Polite', 'Gracious'];
+  // How it was had (Dec 31 2026): a tag; an order a delivery app brought is rated as an order, in its own words.
+  var ORDER_WORDS = ['Poor', 'Fair', 'Fine', 'Good', 'Great'];
+  var ORDER_NAMES = { here: 'Ate there', pickup: 'Picked up', delivery: 'Delivery' };
   var PAGE = 10, FIRST = 3;
   var WINGS = 'M21 10 C18.14 7.61 13.84 1.41 4.3 0.93 C1.43 0.93 0 2.36 0 5.23 L0 14.77 C0 17.64 1.43 19.07 4.3 19.07 C13.84 18.59 18.14 12.39 21 10 Z M21 10 C23.86 7.61 28.16 1.41 37.7 0.93 C40.57 0.93 42 2.36 42 5.23 L42 14.77 C42 17.64 40.57 19.07 37.7 19.07 C28.16 18.59 23.86 12.39 21 10 Z';
   var $ = function (id) { return document.getElementById(id); };
   var id = decodeURIComponent(location.hash.slice(1));
-  var word = function (v) { return WORDS[Math.min(5, Math.max(1, Math.round(v))) - 1]; };
+  var word = function (v, appOrder) { return (appOrder ? ORDER_WORDS : WORDS)[Math.min(5, Math.max(1, Math.round(v))) - 1]; };
   var gone = function () {
     $('name').textContent = 'Not available';
     $('meta').textContent = 'This business isn’t available on Gracio.';
@@ -52,7 +55,7 @@
     get('places?id=eq.' + id + '&select=id,name,category,kind,town,address,lat,lng'),
     get('place_scores?' + q + '&select=time_window,score,review_count'),
     get('place_detail_scores?' + q + '&select=time_window,detail,score,rating_count'),
-    get('reviews?' + q + '&select=id,edited_at,author:profiles!reviews_author_id_fkey(display_name),review_entries(created_at,service,comment,review_photos(id,path,tag,position,status))')
+    get('reviews?' + q + '&select=id,edited_at,author:profiles!reviews_author_id_fkey(display_name),review_entries(created_at,service,comment,order_type,delivered_by,review_photos(id,path,tag,position,status))')
   ]).then(function (res) {
     var p = res[0][0];
     if (!p) return gone();
@@ -104,7 +107,8 @@
           .sort(function (a, b) { return a.position - b.position; })
           .forEach(function (ph) { photos.push({ path: ph.path, tag: ph.tag, date: x.created_at }); });
       });
-      return { id: r.id, name: (author && author.display_name) || 'Gracio member', service: e.service, comment: e.comment || '', date: e.created_at, edited: !!r.edited_at, helpful: 0, photos: photos };
+      return { id: r.id, name: (author && author.display_name) || 'Gracio member', service: e.service, comment: e.comment || '', date: e.created_at, edited: !!r.edited_at, helpful: 0, photos: photos,
+        order: ORDER_NAMES[e.order_type] || '', appOrder: e.order_type === 'delivery' && e.delivered_by === 'app' };
     }).filter(Boolean);
     var redraw = setUpReviews(all);
     $('body').hidden = false;
@@ -197,8 +201,9 @@
         top.appendChild(n); top.appendChild(d);
         var rate = document.createElement('div'); rate.className = 'review-rate';
         var tie = document.createElement('span'); tie.className = 'ties'; tie.setAttribute('aria-hidden', 'true'); tie.innerHTML = ties(r.service, '#391021', 22);
-        var w = document.createElement('span'); w.textContent = word(r.service) + ' · ' + r.service + ' of 5';
+        var w = document.createElement('span'); w.textContent = word(r.service, r.appOrder) + ' · ' + r.service + ' of 5';
         rate.appendChild(tie); rate.appendChild(w);
+        if (r.order) { var o = document.createElement('span'); o.className = 'order-tag'; o.textContent = r.order; rate.appendChild(o); }
         li.appendChild(top); li.appendChild(rate);
         if (r.comment) { var c = document.createElement('p'); highlight(c, r.comment, m.text); li.appendChild(c); }
         var shownPhotos = r.photos.filter(function (ph) { return ph.full; });

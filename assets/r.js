@@ -5,7 +5,8 @@
   var URL_ = 'https://afjoucvqxxtwfpbpweph.supabase.co';
   var KEY = 'sb_publishable_77n-uOCZ_p2ZI6JreiJylQ_1Mk4igKn';
   var H = { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' };
-  var WORDS = ['Rude', 'Cold', 'Fine', 'Polite', 'Gracious'];
+  var WORDS = ['Rude', 'Cold', 'Fine', 'Polite', 'Gracious'], ORDER_WORDS = ['Poor', 'Fair', 'Fine', 'Good', 'Great'];
+  var ORDER_NAMES = { here: 'Ate there', pickup: 'Picked up', delivery: 'Delivery' };
   var WINGS = 'M21 10 C18.14 7.61 13.84 1.41 4.3 0.93 C1.43 0.93 0 2.36 0 5.23 L0 14.77 C0 17.64 1.43 19.07 4.3 19.07 C13.84 18.59 18.14 12.39 21 10 Z M21 10 C23.86 7.61 28.16 1.41 37.7 0.93 C40.57 0.93 42 2.36 42 5.23 L42 14.77 C42 17.64 40.57 19.07 37.7 19.07 C28.16 18.59 23.86 12.39 21 10 Z';
   var $ = function (id) { return document.getElementById(id); };
   var id = location.hash.slice(1).toLowerCase();
@@ -35,7 +36,7 @@
     return n.toLocaleString('en-US') + (t > 10 && t < 14 ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th');
   };
 
-  send('/rest/v1/reviews?id=eq.' + id + '&select=id,edited_at,place:places(id,name,town,address),author:profiles!reviews_author_id_fkey(display_name),review_entries(created_at,service,comment,review_photos(path,position,status))').then(function (rows) {
+  send('/rest/v1/reviews?id=eq.' + id + '&select=id,edited_at,place:places(id,name,town,address),author:profiles!reviews_author_id_fkey(display_name),review_entries(created_at,service,comment,order_type,delivered_by,review_photos(path,position,status))').then(function (rows) {
     var r = rows[0], p = r && one(r.place);
     var e = r && (r.review_entries || []).slice().sort(function (a, b) { return Date.parse(b.created_at) - Date.parse(a.created_at); })[0];
     if (!r || !p || !e) return gone();
@@ -46,7 +47,9 @@
     $('author').textContent = (author && author.display_name) || 'Gracio member';
     $('date').textContent = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) + (r.edited_at ? ' · Edited' : '');
     $('ties').innerHTML = ties(v);
-    $('word').textContent = WORDS[Math.min(5, Math.max(1, Math.round(v))) - 1] + ' · ' + v + ' of 5';
+    // How it was had (Dec 31 2026): the tag, and an order a delivery app brought has the order's own words.
+    $('word').textContent = (e.order_type === 'delivery' && e.delivered_by === 'app' ? ORDER_WORDS : WORDS)[Math.min(5, Math.max(1, Math.round(v))) - 1] + ' · ' + v + ' of 5';
+    if (ORDER_NAMES[e.order_type]) { $('order').textContent = ORDER_NAMES[e.order_type]; $('order').hidden = false; }
     if (e.comment) { $('comment').textContent = e.comment; $('comment').hidden = false; }
     // An app from before this link opens the business and leaves the rest of the address alone.
     $('openLink').href = 'gracio://place/' + p.id + '?review=' + id;
