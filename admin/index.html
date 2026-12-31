@@ -12,7 +12,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-h+iXnNV9Jt84H7TL820+08lqdLo/3O9aSkDT/Adbl2w='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-/HcUM7rZNQ2HYMt56FfRNwwcSHrNZ2sZ2gPjQ3f2y6c='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -732,7 +732,11 @@
   const rateNum = (n) => { const v = Number(n); return n !== null && n !== '' && Number.isFinite(v) && v > 0 ? String(Math.round(v * 10) / 10) : ''; };
   const nearWhole = (n) => Math.min(5, Math.max(1, Math.round(Math.round(Number(n) * 10) / 10)));
   const stars = (n) => { const t = rateNum(n); if (!t) return ''; const w = nearWhole(n); return `<span class="stars" title="${t} of 5">${'★'.repeat(w)}${'☆'.repeat(5 - w)} ${t}</span>`; };
-  const ratingName = (n) => rateNum(n) ? ['Rude', 'Cold', 'Fine', 'Polite', 'Gracious'][nearWhole(n) - 1] : '';
+  // `r`: the row it is on. A delivery an app brought rates the order, in words of its own (Dec 31 2026).
+  const ratingName = (n, r) => rateNum(n) ? (r?.delivered_by === 'app' ? ['Poor', 'Fair', 'Fine', 'Good', 'Great'] : ['Rude', 'Cold', 'Fine', 'Polite', 'Gracious'])[nearWhole(n) - 1] : '';
+  const ORDER_NAMES = { here: 'Ate there', pickup: 'Picked up', delivery: 'Delivery' };
+  /** How the order was had, on a review of a place to eat: "Delivery · by an app". Nothing on an older review. */
+  const orderPill = (r) => r && ORDER_NAMES[r.order_type] ? `<span class="pill" data-order="${esc(r.order_type)}">${ORDER_NAMES[r.order_type]}${r.order_type === 'delivery' ? (r.delivered_by === 'app' ? ' · by an app' : ' · their own driver') : ''}</span>` : '';
   const show = (...ids) => ids.forEach((i) => $(i).classList.remove('hidden'));
   const hide = (...ids) => ids.forEach((i) => $(i).classList.add('hidden'));
   const toast = (msg) => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2200); };
@@ -1052,7 +1056,7 @@
         if (!b) return '';
         const was = Object.entries(b.details || {}).map(([k, v]) => `${esc(k)} ${esc(v)}`).join(', ');
         return `<div class="before" data-before>
-            <div class="meta"><b>Before</b> · on Gracio now${b.approved_at ? ', since ' + when(b.approved_at) : ''} · ${stars(b.service)} ${esc(ratingName(b.service))}${was ? ' · ' + was : ''}${b.verified ? ' · Verified' : ''}</div>
+            <div class="meta"><b>Before</b> · on Gracio now${b.approved_at ? ', since ' + when(b.approved_at) : ''} · ${stars(b.service)} ${esc(ratingName(b.service, b))}${b.order_type ? ' · ' + orderPill(b) : ''}${was ? ' · ' + was : ''}${b.verified ? ' · Verified' : ''}</div>
             ${b.comment && b.comment.trim() ? `<div class="comment">${esc(b.comment)}</div>` : '<div class="meta">No comment, just a rating.</div>'}
             ${(b.photos || []).length ? `<div class="photos">${b.photos.map((p, i) => `
               <figure data-kept="${p.kept ? 'yes' : 'no'}">
@@ -1066,19 +1070,20 @@
         const masked = r.original_comment !== r.comment;
         const details = Object.entries(r.details || {}).map(([k, v]) => `${esc(k)} ${esc(v)}`).join(', ');
         return `
-        <div class="card" data-id="${esc(r.entry_id)}">
+        <div class="card" data-id="${esc(r.entry_id)}"${r.order_type === 'delivery' ? ' data-delivery' : ''}>
           <div class="row">
             <span class="title">${esc(r.place_name)}</span>
-            ${r.place_town ? `<span class="meta">${esc(r.place_town)}</span>` : ''}
+            ${r.place_town? `<span class="meta">${esc(r.place_town)}</span>` : ''}
             ${r.pending_business ? `<span class="pill warn">${r.business_status === 'declined' ? 'Business declined' : 'Awaiting Business Approval'}</span>` : ''}
             ${r.is_update ? '<span class="pill">Edit</span>' : ''}
+            ${orderPill(r)}
             ${r.verified ? '<span class="pill">Verified</span>' : ''}
             ${(r.flags || []).map((f) => `<span class="pill warn">${esc(FLAG_NAMES[f] || f)}</span>`).join('')}
             ${r.names_checked ? '' : '<span class="pill bad">Names not checked</span>'}
           </div>
           ${r.pending_business ? `<div class="meta">Business: ${r.business_status === 'declined' ? 'declined' : 'pending approval'} · Review: waiting for moderation. Approving the review doesn't publish it; it goes up only once the business is added.</div>` : ''}
           ${heldLine(held, 'review', r.entry_id)}
-          <div class="meta">${esc(r.author_name)} · ${when(r.created_at)} · ${stars(r.service)} ${esc(ratingName(r.service))}${details ? ' · ' + details : ''}</div>
+          <div class="meta">${esc(r.author_name)} · ${when(r.created_at)} · ${stars(r.service)} ${esc(ratingName(r.service, r))}${details? ' · ' + details : ''}</div>
           ${r.comment ? `<div class="comment">${esc(r.comment)}</div>` : '<div class="meta" style="margin:8px 0">No comment, just a rating.</div>'}
           ${(r.photos || []).length ? `<div class="photos">${r.photos.map((p, i) => `
             <figure>
@@ -1107,6 +1112,7 @@
     } catch (e) { list.innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
   }
 
+  const DELIVERY_DECLINE = 'Delivery reviews are about the order. Late or cold food from a delivery app\'s driver is the app\'s, not the business\'s.';
   async function decideReview(btn) {
     const card = btn.closest('.card');
     const act = btn.dataset.act;
@@ -1114,7 +1120,9 @@
     const args = { p_entry_id: card.dataset.id, p_decision: act === 'decline' ? 'decline' : 'approve', p_use_original: act === 'original', p_remove_photos: leaveOut };
     if (act === 'original' && !confirm('Post it with the names showing? Slurs, phone numbers and links stay hidden.')) return;
     if (act === 'decline') {
-      const reason = prompt('Decline. Optional reason, shown to the writer (e.g. "Please leave out personal details"):', '');
+      // A delivery's prompt starts with the words for the usual reason; clear or change them.
+      const delivery = card.hasAttribute('data-delivery');
+      const reason = prompt(`Decline. Optional reason, shown to the writer${delivery ? '. Clear it if it is another reason' : ' (e.g. "Please leave out personal details")'}:`, delivery ? DELIVERY_DECLINE : '');
       if (reason === null) return;
       args.p_reason = reason;
     }
@@ -1149,7 +1157,7 @@
             ${r.account_suspended ? '<span class="pill bad">Suspended</span>' : ''}
           </div>
           <div class="title" style="margin-top:8px">${esc(r.title)}</div>
-          <div class="meta">${esc(r.subtitle)} ${r.service ? '· ' + stars(r.service) : ''}</div>
+          <div class="meta">${esc(r.subtitle)} ${r.service ? '· ' + stars(r.service) : ''} ${orderPill(r)}</div>
           ${r.body ? `<div class="comment">“${esc(r.body)}”</div>` : ''}
           ${r.photo_path && reportPhotos.get(r.photo_path) ? `<div style="margin:8px 0"><a href="${esc(reportPhotos.get(r.photo_path))}" target="_blank" rel="noopener"><img src="${esc(reportPhotos.get(r.photo_path))}" alt="Reported photo" style="max-width:100%;max-height:320px;border-radius:10px"></a></div>` : ''}
           <div class="meta">Why it was reported:</div>
@@ -1218,8 +1226,9 @@
           <div class="row">
             <span class="title">${esc(r.place_name)}</span>
             ${r.is_update ? '<span class="pill">Edit</span>' : ''}
+            ${orderPill(r)}
             ${r.verified ? '<span class="pill">Verified</span>' : ''}
-            ${r.open_reports ? `<span class="pill warn">${r.open_reports} open report${r.open_reports === 1 ? '' : 's'}</span>` : ''}
+            ${r.open_reports? `<span class="pill warn">${r.open_reports} open report${r.open_reports === 1 ? '' : 's'}</span>` : ''}
             ${r.review_status === 'hidden' ? '<span class="pill bad">Hidden</span>' : ''}
             <span class="pill hidden" data-votes></span>
           </div>
@@ -1257,6 +1266,7 @@
           <div class="row">
             <span class="title">${esc(r.place_name)}</span>
             ${r.is_update ? '<span class="pill">Edit</span>' : ''}
+            ${orderPill(r)}
             <span class="pill bad">Declined</span>
           </div>
           <div class="meta">${esc(r.author_name)} · ${when(r.created_at)} · ${stars(r.service)}</div>
@@ -2077,7 +2087,7 @@
           </div>
           ${heldLine(held, 'reply', r.id)}
           <div class="reply-review">
-            <div class="meta">${esc(r.reviewer)}'s review · ${esc(rateNum(r.review_service) || '?')} of 5${ratingName(r.review_service) ? ' · ' + esc(ratingName(r.review_service)) : ''}</div>
+            <div class="meta">${esc(r.reviewer)}'s review · ${esc(rateNum(r.review_service) || '?')} of 5${ratingName(r.review_service, r) ? ' · ' + esc(ratingName(r.review_service, r)) : ''} ${orderPill(r)}</div>
             <div class="said">${esc(r.review_comment || '(no comment)')}</div>
           </div>
           <div class="meta">Reply from ${esc(r.owner_name || 'the owner')} · ${esc(r.owner_email || 'no email')} · sent ${when(r.submitted_at)}${r.decided_at ? ' · decided ' + when(r.decided_at) : ''}</div>
@@ -2798,7 +2808,7 @@
     try {
       const rows = await rpc('admin_suggestion_reviews', { p_id: id });
       const label = { pending: 'Waiting in Reviews', approved: 'Approved', declined: 'Declined' };
-      box.innerHTML = rows.length ? rows.map((x) => `<div class="comment">${stars(x.service)} ${esc(ratingName(x.service))} · ${esc(x.author_name)} · ${when(x.created_at)} · <b>${esc(label[x.entry_status] || x.entry_status)}</b>${x.published ? ' · public' : ' · not public'}${x.comment ? '<br>“' + esc(x.comment) + '”' : ''}</div>`).join('') : '<div class="meta">No reviews.</div>';
+      box.innerHTML = rows.length ? rows.map((x) => `<div class="comment">${stars(x.service)} ${esc(ratingName(x.service, x))} ${orderPill(x)} · ${esc(x.author_name)} · ${when(x.created_at)} · <b>${esc(label[x.entry_status] || x.entry_status)}</b>${x.published ? ' · public' : ' · not public'}${x.comment ? '<br>“' + esc(x.comment) + '”' : ''}</div>`).join('') : '<div class="meta">No reviews.</div>';
     } catch (e) { box.innerHTML = `<div class="meta">${esc(e.message)}</div>`; }
   }
 
@@ -3667,7 +3677,7 @@
           ${told.length ? `<span class="pill">Told you: ${esc(told.join(', '))}</span>` : ''}
           ${r.looked_at ? `<span class="pill quiet" data-kept>Kept${r.looked_by_name ? ' by ' + esc(r.looked_by_name) : ''}</span>` : ''}
         </div>
-        <div class="meta">${esc(who)} · went up ${esc(when(r.posted_at))}${r.kind === 'review' && rateNum(r.rating) ? ` · ${stars(r.rating)} ${esc(ratingName(r.rating))}` : ''}${photos ? ` · ${photos} photo${photos === 1 ? '' : 's'}` : ''}</div>
+        <div class="meta">${esc(who)} · went up ${esc(when(r.posted_at))}${r.kind === 'review' && rateNum(r.rating) ? ` · ${stars(r.rating)} ${esc(ratingName(r.rating, r))} ${orderPill(r)}` : ''}${photos ? ` · ${photos} photo${photos === 1 ? '' : 's'}` : ''}</div>
         ${said ? `<div class="said">${esc(said)}</div>` : r.kind === 'review' ? '<div class="meta">No words, just a rating.</div>' : ''}
         ${url ? `<img src="${esc(url)}" alt="${esc(kind)} that went up by itself" data-open tabindex="0" title="Tap to open it large">` : r.photo_path ? '<div class="meta">The picture couldn’t be loaded.</div>' : ''}
         ${r.note ? `<div class="meta">The check said: ${esc(r.note)}</div>` : ''}
@@ -4012,7 +4022,8 @@
           ${tile(fmt(m.active_reviewers), 'Active reviewers')}
           ${tile(repeatRate === null ? '—' : repeatRate + '%', 'Repeat reviewers', fmt(m.repeat_reviewers) + ' of ' + fmt(m.reviewers_all_time) + ' posted 2+ times')}
           ${tile(m.verified_share === null ? '—' : m.verified_share + '%', 'Verified at the place')}
-          ${tile(m.avg_service ?? '—', 'Avg. service rating', 'published reviews')}
+          ${tile(m.avg_service ?? '—', 'Avg. service rating', m.app_deliveries === undefined ? 'published reviews' : 'published reviews, in person')}
+          ${m.app_deliveries === undefined ? '' : tile(m.avg_app_delivery ?? '—', 'Avg. app delivery rating', fmt(m.app_deliveries) + ' published')}
           ${tile(fmt(m.places_reviewed), 'Places with reviews', 'published')}
           ${tile(fmt(m.open_reports), 'Open reports')}
           ${tile(fmt(m.hidden_reviews), 'Hidden reviews')}
