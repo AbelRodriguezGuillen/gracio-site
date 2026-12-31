@@ -33,8 +33,8 @@ BUTLER = ('<picture><source srcset="/assets/mascot.webp" type="image/webp">'
 NAV = [('/', 'Home'), ('/#how', 'How it works'), ('/support.html', 'Support'), ('/privacy.html', 'Privacy')]
 
 
-# Pages people share by link show a short banner in Messages: the mascot small, the bow tie and the name (Abel, Dec 30 2026: "A but
-# add the bow tie"). Before it, the page's big mascot filled the bubble, then a 140 px icon was too small (Apple's note TN3156:
+# Pages people share by link show a short burgundy banner in Messages: the bow tie, the name and the mascot peeking up (Abel, Dec 31
+# 2026, pick 3: "should be burgundy"). Before it, a cream one; the page's big mascot filled the bubble, then a 140 px icon was too small (Apple's note TN3156:
 # a picture under 150 pixels wide is ignored or shown as an icon). A changed picture needs a new file name: previews are kept.
 SHARE_BANNER = {'/', '/r.html', '/404.html'}
 
@@ -56,7 +56,7 @@ def head(title, desc, path, robots=None):
 <meta property="og:description" content="{desc}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{SITE}{path}">
-{f'<meta property="og:image" content="{SITE}/assets/share-banner.png">' + chr(10) + '<meta property="og:image:width" content="1200">' + chr(10) + '<meta property="og:image:height" content="446">' + chr(10) if banner else ''}<meta name="theme-color" content="#FFFFFF">
+{f'<meta property="og:image" content="{SITE}/assets/share-burgundy.png">' + chr(10) + '<meta property="og:image:width" content="1200">' + chr(10) + '<meta property="og:image:height" content="506">' + chr(10) if banner else ''}<meta name="theme-color" content="#FFFFFF">
 <link rel="preload" href="/assets/fonts/cormorant-sc-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css?v={CSS_VERSION}">
 </head>
