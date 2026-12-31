@@ -351,6 +351,11 @@ pre.license { white-space: pre-wrap; font: var(--text-caption)/var(--lh-caption)
 @supports (corner-shape: squircle) {
   .biz .photo-strip img, .biz .review-photos img { corner-shape: squircle; border-radius: 12px; }
 }
+/* One shared review (src/r.html): its photos larger, and its milestone as a gold line. */
+.biz .one-review { margin: 0 0 var(--space-base); }
+.biz .one-review .review-photos img { width: 160px; height: 160px; }
+.biz .one-review .ribbon { display: inline-block; margin: 0 0 var(--space-snug); padding: var(--space-half) var(--space-snug); border-radius: 8px; background: var(--gold); color: var(--ink); font: 700 var(--text-meta)/var(--lh-meta) var(--sans); }
+.biz .one-review .ribbon[hidden] { display: none; }
 .biz .more { display: block; margin: var(--space-base) auto 0; min-height: 44px; background: none; border: none; color: var(--teal); font: 600 var(--text-body)/var(--lh-body) var(--sans); cursor: pointer; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 

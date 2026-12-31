@@ -33,7 +33,14 @@ BUTLER = ('<picture><source srcset="/assets/mascot.webp" type="image/webp">'
 NAV = [('/', 'Home'), ('/#how', 'How it works'), ('/support.html', 'Support'), ('/privacy.html', 'Privacy')]
 
 
+# Pages people share by link show as a small preview in Messages, with the mascot small (Abel, Dec 30 2026: the home page's
+# showed him filling the whole bubble). Apple's note TN3156: a preview picture under 150 pixels wide is ignored or shown as an
+# icon, and the apple-touch-icon is the icon. Without a picture of its own, Messages took the big mascot off the page.
+SMALL_PREVIEW = {'/', '/r.html', '/404.html'}
+
+
 def head(title, desc, path, robots=None):
+    small = path in SMALL_PREVIEW
     return f'''<!doctype html>
 <html lang="en">
 <head>
@@ -44,12 +51,12 @@ def head(title, desc, path, robots=None):
 <meta name="description" content="{desc}">
 {f'<meta name="robots" content="{robots}">' + chr(10) if robots else ''}<link rel="canonical" href="{SITE}{path}">
 <link rel="icon" href="/favicon.png" type="image/png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="{"/assets/share-icon.png" if small else "/apple-touch-icon.png"}">
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{SITE}{path}">
-<meta name="theme-color" content="#FFFFFF">
+{f'<meta property="og:image" content="{SITE}/assets/share-small.png">' + chr(10) + '<meta property="og:image:width" content="140">' + chr(10) + '<meta property="og:image:height" content="140">' + chr(10) if small else ''}<meta name="theme-color" content="#FFFFFF">
 <link rel="preload" href="/assets/fonts/cormorant-sc-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css?v={CSS_VERSION}">
 </head>
