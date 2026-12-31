@@ -8,7 +8,8 @@
   var HOME = { lat: 40.9276, lng: -73.9976 }; // Bergenfield, NJ: search starts here
   var STATUS = { pending: 'Being checked', approved: 'Approved', declined: 'Not approved', withdrawn: 'Taken back' };
   var DECLINED = { not_verified: 'We couldn’t confirm it by phone.', not_owner: 'We couldn’t confirm you own or run it.', duplicate: 'It was already claimed or sent twice.', other: '' };
-  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  var ORDER_NAMES = { here: 'Ate there', pickup: 'Picked up', delivery: 'Delivery' };
+  var UUID =/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   var $ = function (id) { return document.getElementById(id); };
   var show = function (id, on) { $(id).hidden = on === false; };
@@ -740,6 +741,11 @@
     var li = el('li', 'card review');
     li.appendChild(el('strong', null, v.reviewer));
     li.appendChild(el('span', 'small', v.service + ' of 5 · ' + day(v.reviewed_at) + (v.verified ? ' · Verified visit' : '')));
+    // How it was had (Dec 31 2026), and who brought a delivery: an app's driver doesn't work for the business.
+    if (ORDER_NAMES[v.order_type]) {
+      li.appendChild(el('span', 'order-tag', ORDER_NAMES[v.order_type] + (v.order_type !== 'delivery' ? '' : v.delivered_by === 'app' ? ' · by an app' : ' · your driver')));
+      if (v.order_type === 'delivery' && v.delivered_by === 'app') li.appendChild(el('span', 'small', 'Rates the order, not your staff. It doesn’t count in your Gracio score.'));
+    }
     if (v.comment) li.appendChild(el('p', 'quote', v.comment));
     // The private shout-out (Dec 14 2026, Abel): the reviewer thanked someone by name. Only the business and the
     // reviewer see it; it is not on the review in the app.
