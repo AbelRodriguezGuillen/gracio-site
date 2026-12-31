@@ -11,10 +11,12 @@
   var KINDS = { restaurant: 'Restaurant', cafe: 'Café & bakery', bar: 'Bar', fastfood: 'Fast food', grocery: 'Grocery', retail: 'Shop',
     salon: 'Salon & barber', spa: 'Nails & spa', gym: 'Gym', medical: 'Doctor & dentist', pharmacy: 'Pharmacy', auto: 'Auto repair',
     home: 'Home services', hotel: 'Hotel', bank: 'Bank', pet: 'Pet care', cleaners: 'Dry cleaner', gov: 'Government office', pro: 'Professional service',
-    learning: 'Classes & child care', misc: 'Other' };
+    learning: 'Classes & child care', community: 'Library & community', college: 'College & university', park: 'Park & outdoors',
+    transit: 'Station & parking', worship: 'Place of worship', school: 'School', building: 'Building', misc: 'Other' };
   var DETAILS = { food: 'Food', drinks: 'Drinks', value: 'Value', cleanliness: 'Cleanliness', wait: 'Wait time', selection: 'Selection',
     result: 'Result', onTime: 'On time', pricing: 'Honest pricing', firstTime: 'Done right first time', communication: 'Communication',
-    equipment: 'Equipment', comfort: 'Comfort', professionalism: 'Professionalism' };
+    equipment: 'Equipment', comfort: 'Comfort', professionalism: 'Professionalism', accuracy: 'Order right', packaging: 'Packaging',
+    curriculum: 'Curriculum', collection: 'Collection', upkeep: 'Upkeep', parking: 'Parking', access: 'Easy to get around' };
   var WORDS = ['Rude', 'Cold', 'Fine', 'Polite', 'Gracious'];
   var PAGE = 10, FIRST = 3;
   var WINGS = 'M21 10 C18.14 7.61 13.84 1.41 4.3 0.93 C1.43 0.93 0 2.36 0 5.23 L0 14.77 C0 17.64 1.43 19.07 4.3 19.07 C13.84 18.59 18.14 12.39 21 10 Z M21 10 C23.86 7.61 28.16 1.41 37.7 0.93 C40.57 0.93 42 2.36 42 5.23 L42 14.77 C42 17.64 40.57 19.07 37.7 19.07 C28.16 18.59 23.86 12.39 21 10 Z';

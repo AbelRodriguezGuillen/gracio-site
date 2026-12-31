@@ -7,7 +7,8 @@
   var LABELS = { restaurant: 'Restaurant', cafe: 'Café & bakery', bar: 'Bar', fastfood: 'Fast food', grocery: 'Grocery', retail: 'Shop',
     salon: 'Salon & barber', spa: 'Nails & spa', gym: 'Gym', medical: 'Doctor & dentist', pharmacy: 'Pharmacy', auto: 'Auto repair',
     home: 'Home services', hotel: 'Hotel', bank: 'Bank', pet: 'Pet care', cleaners: 'Dry cleaner', gov: 'Government office', pro: 'Professional service',
-    learning: 'Classes & child care', misc: 'Other' };
+    learning: 'Classes & child care', community: 'Library & community', college: 'College & university', park: 'Park & outdoors',
+    transit: 'Station & parking', worship: 'Place of worship', school: 'School', building: 'Building', misc: 'Other' };
   var $ = function (id) { return document.getElementById(id); };
   var id = decodeURIComponent(location.hash.slice(1));
   // An invite to add to someone's collection (#join-<code>): opened in the app, where you sign in and say yes. The
