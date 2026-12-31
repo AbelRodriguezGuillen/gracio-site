@@ -1,0 +1,14 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["854DYG535U.com.gracioapp.gracio"],
+        "components": [
+          { "/": "/r.html", "#": "?*", "comment": "A shared review" },
+          { "/": "/p.html", "#": "?*", "comment": "A shared business" },
+          { "/": "/c.html", "#": "?*", "comment": "A shared collection or an invite to one" }
+        ]
+      }
+    ]
+  }
+}
