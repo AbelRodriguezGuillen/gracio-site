@@ -77,10 +77,12 @@ code { overflow-wrap: anywhere; }
 .hours-row .closed input { width: auto; }
 .hours-row input[type="time"] { min-width: 0; padding: var(--space-tight); }
 .hours-row input:disabled { opacity: 0.45; }
+.hours-row .also { grid-column: 1 / -1; margin: 0; }
+.hours-row .also[hidden] { display: none; }
 @media (max-width: 520px) {
-  .hours-row { grid-template-columns: 1fr auto; }
+  .hours-row { grid-template-columns: 1fr 1fr; }
   .hours-row input[type="time"] { grid-column: span 1; }
-  .hours-row .small { display: none; }
+  .hours-row .small:not(.also) { display: none; }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 

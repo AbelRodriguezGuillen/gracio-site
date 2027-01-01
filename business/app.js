@@ -329,8 +329,14 @@
       var dash = el('span', 'small', 'to');
       cb.onchange = function () { from.disabled = to.disabled = cb.checked; };
       [name, closed, from, dash, to].forEach(function (x) { row.appendChild(x); });
+      // A second sitting (lunch, then dinner): kept and said here, with a way to take it off.
+      var also = el('p', 'small also'); also.id = 'h-' + d[0] + '-also'; also.hidden = true;
+      row.appendChild(also);
       box.appendChild(row);
     });
+    var blank = el('p', 'small', 'A blank day hasn’t been set yet, and shows as unknown. Fill it in, or tick Closed.');
+    blank.id = 'hBlank'; blank.hidden = true;
+    box.appendChild(blank);
   })();
   $('dHoursOn').onchange = function () {
     var on = $('dHoursOn').checked;
@@ -357,16 +363,40 @@
     loadMine();
   };
 
+  // Each day's second opening time, if it has one: { mon: {open, close} }.
+  var secondTimes = {};
+  function timeWords(t) {
+    var h = Number(t.slice(0, 2));
+    return (h % 12 || 12) + ':' + t.slice(3) + (h < 12 ? ' AM' : ' PM');
+  }
+  function showSecond(d) {
+    var also = $('h-' + d + '-also'), r = secondTimes[d];
+    also.textContent = '';
+    also.hidden = !r;
+    if (!r) return;
+    also.appendChild(document.createTextNode('And ' + timeWords(r.open) + ' to ' + timeWords(r.close) + ' '));
+    var off = el('button', 'link', 'Remove');
+    off.type = 'button';
+    off.onclick = function () { delete secondTimes[d]; showSecond(d); };
+    also.appendChild(off);
+  }
+  // A day is open (its times), closed ([]), or unknown (null): an unknown one is left blank, never shown or sent as closed.
   function fillHours(h) {
+    var unknown = false;
+    secondTimes = {};
     $('dHoursOn').checked = !!h;
     DAYS.forEach(function (d) {
-      var r = h && h[d[0]] && h[d[0]][0];
-      var cb = $('h-' + d[0] + '-closed');
-      cb.checked = !!h && !r;
-      $('h-' + d[0] + '-open').value = r ? r.open : '09:00';
-      $('h-' + d[0] + '-close').value = r ? r.close : '17:00';
+      var k = d[0], r = h && h[k] && h[k][0], notSet = !!h && h[k] === null;
+      var cb = $('h-' + k + '-closed');
+      unknown = unknown || notSet;
+      cb.checked = !!h && !r && !notSet;
+      $('h-' + k + '-open').value = r ? r.open : notSet ? '' : '09:00';
+      $('h-' + k + '-close').value = r ? r.close : notSet ? '' : '17:00';
+      if (r && h[k][1]) secondTimes[k] = h[k][1];
+      showSecond(k);
       cb.onchange();
     });
+    show('hBlank', unknown);
     $('dNote').value = (h && h.note) || '';
     $('dHoursOn').onchange();
   }
@@ -678,8 +708,9 @@
         var d = DAYS[i][0];
         if ($('h-' + d + '-closed').checked) { h[d] = []; continue; }
         var o = $('h-' + d + '-open').value, c = $('h-' + d + '-close').value;
+        if (!o && !c) { h[d] = null; continue; }
         if (!o || !c || o === c) { err.textContent = 'Check the hours for ' + DAYS[i][1] + '.'; return; }
-        h[d] = [{ open: o, close: c }];
+        h[d] = [{ open: o, close: c }].concat(secondTimes[d] ? [secondTimes[d]] : []);
       }
       if ($('dNote').value.trim()) h.note = $('dNote').value.trim();
       changes.hours = h;
