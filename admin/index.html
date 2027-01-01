@@ -12,7 +12,7 @@
 <meta name="referrer" content="no-referrer">
 <!-- Only this page's own script, the sign-in library saved next to it, and Gracio's Supabase project.
      After changing the script below, update the sha256 here: python3 tools/admin-csp-hash.py admin/index.html -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-PPzSFuJxwst6OPF/NyZGWkO9JsrohBfPTrBZ2t1swEE='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-T9UJKwABCu1ODvHToyHZ27VEfEvzoVqYlPRAKmDS5Mg='; style-src 'unsafe-inline'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; font-src 'self'; base-uri 'none'; form-action 'none'">
 <script src="vendor/supabase-js-2.118.0.js"></script>
 <style>
   :root {
@@ -264,6 +264,7 @@
     <button data-tab="reviews" class="on">Pending reviews<span id="reviewBadge" class="badge hidden"></span></button>
     <button data-tab="reports">Reports<span id="reportBadge" class="badge hidden"></span></button>
     <button data-tab="comments">Approved reviews</button>
+    <button data-tab="talk">Comments<span id="talkBadge" class="badge hidden"></span></button>
     <button data-tab="declined">Declined reviews</button>
     <button data-tab="users" class="admin-only hidden">Accounts<span id="deletedBadge" class="badge hidden"></span></button>
     <button data-tab="accounts">Suspended</button>
@@ -348,7 +349,23 @@
     <div id="reportsList"></div>
   </section>
 
-  <!-- Comments -->
+  <!-- Comments under reviews (Jan 1 2027) -->
+  <section id="tab-talk" class="hidden">
+    <p class="meta">Comments people write under reviews. "Waiting" ones aren't shown to anyone but their writer until you decide.</p>
+    <div class="toolbar">
+      <select id="talkFilter">
+        <option value="waiting">Waiting for you</option>
+        <option value="all">All that are up</option>
+        <option value="hidden">Hidden</option>
+        <option value="declined">Not posted</option>
+      </select>
+      <button class="btn" data-refresh="talk">Refresh</button>
+    </div>
+    <div id="talkList"></div>
+    <div class="actions"><button id="moreTalk" class="btn hidden">Load more</button></div>
+  </section>
+
+  <!-- Approved reviews -->
   <section id="tab-comments" class="hidden">
     <div class="toolbar">
       <select id="commentFilter">
@@ -660,7 +677,7 @@
       <select id="changeStaff"><option value="">All staff</option></select>
       <select id="changeKind">
         <option value="">All kinds</option>
-        <option value="reviews,review_entries,review_photos">Reviews and photos</option>
+        <option value="reviews,review_entries,review_photos,review_comments">Reviews, photos and comments</option>
         <option value="reports">Reports</option>
         <option value="profiles,account_suspensions,user_roles,checkin_blocks,profile_photos">Accounts</option>
         <option value="places,place_submissions,place_edits,business_claims,business_members,business_replies">Businesses</option>
@@ -931,6 +948,7 @@
     show('tabs');
     openTab('reviews');
     refreshReportBadge();
+    refreshTalkBadge();
     refreshSecurityBadge();
     refreshCheckinBadge();
     refreshClaimBadge();
@@ -945,10 +963,10 @@
   }
 
   // ---------- tabs ----------
-  const loaders = { reviews: loadReviews, reports: loadReports, comments: () => loadComments(true), declined: () => loadDeclined(true), users: () => loadUsers(true), accounts: loadAccounts, suggestions: loadSuggestions, words: loadWords, photos: loadPhotosTab, metrics: loadMetrics, emails: loadEmails, security: loadSecurity, checkins: loadCheckins, claims: loadClaims, replies: loadReplies, edits: loadEdits, pictures: loadPictures, posts: loadPosts, feedback: loadFeedback, changes: () => loadChanges(true), switches: () => { loadSwitches(); loadAppRelease(); }, checks: () => { if (!autoChanged()) loadAutoCard(); loadAutoPosted(); } }; // (changes not saved yet on the card are kept)
+  const loaders = { reviews: loadReviews, reports: loadReports, comments: () => loadComments(true), talk: () => loadTalk(true), declined: () => loadDeclined(true), users: () => loadUsers(true), accounts: loadAccounts, suggestions: loadSuggestions, words: loadWords, photos: loadPhotosTab, metrics: loadMetrics, emails: loadEmails, security: loadSecurity, checkins: loadCheckins, claims: loadClaims, replies: loadReplies, edits: loadEdits, pictures: loadPictures, posts: loadPosts, feedback: loadFeedback, changes: () => loadChanges(true), switches: () => { loadSwitches(); loadAppRelease(); }, checks: () => { if (!autoChanged()) loadAutoCard(); loadAutoPosted(); } }; // (changes not saved yet on the card are kept)
   function openTab(name) {
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-    ['reviews', 'reports', 'comments', 'declined', 'users', 'accounts', 'suggestions', 'words', 'photos', 'metrics', 'emails', 'security', 'checkins', 'claims', 'replies', 'edits', 'pictures', 'posts', 'feedback', 'changes', 'switches', 'checks'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== name));
+    ['reviews', 'reports', 'comments', 'talk', 'declined', 'users', 'accounts', 'suggestions', 'words', 'photos', 'metrics', 'emails', 'security', 'checkins', 'claims', 'replies', 'edits', 'pictures', 'posts', 'feedback', 'changes', 'switches', 'checks'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== name));
     clearBulk();
     $('autoBar').classList.toggle('hidden', !(name === 'checks' && autoChanged())); // the Checks tab's "not saved yet" bar
     loaders[name]();
@@ -974,6 +992,8 @@
   $('unwordTry').addEventListener('keydown', (e) => { if (e.key === 'Enter') tryUsername(); });
   $('leftoverDelete').onclick = deleteLeftovers;
   $('commentFilter').onchange = () => loadComments(true);
+  $('talkFilter').onchange = () => loadTalk(true);
+  $('moreTalk').onclick = () => loadTalk(false);
   $('metricDays').onchange = loadMetrics;
   $('moreComments').onclick = () => loadComments(false);
   $('moreDeclined').onclick = () => loadDeclined(false);
@@ -1150,7 +1170,7 @@
       list.innerHTML = rows.map((r) => `
         <div class="card" data-type="${esc(r.target_type)}" data-id="${esc(r.target_id)}" data-account="${esc(r.account_id ?? '')}">
           <div class="row">
-            <span class="pill">${{ review: 'Review', place: 'Place', profile: 'Person', photo: 'Photo', collection: 'Collection' }[r.target_type] || esc(r.target_type)}</span>
+            <span class="pill">${{ review: 'Review', place: 'Place', profile: 'Person', photo: 'Photo', collection: 'Collection', comment: 'Comment' }[r.target_type] || esc(r.target_type)}</span>
             <span class="pill warn">${r.report_count} report${r.report_count === 1 ? '' : 's'}</span>
             ${r.target_status === 'hidden' ? `<span class="pill bad">${r.target_type === 'collection' ? 'Private now' : 'Hidden'}</span>` : ''}
             ${r.target_status === 'deleted' ? '<span class="pill bad">Deleted</span>' : ''}
@@ -1171,7 +1191,7 @@
           </div>` : ''}
           ${status === 'open' && r.target_status === 'deleted' ? `<div class="actions"><button class="btn" data-act="dismiss">Dismiss (already deleted)</button></div>` : ''}
           ${status !== 'open' && r.target_status === 'hidden' && r.target_type !== 'collection' ? `<div class="actions"><button class="btn" data-act="unhide">Show it again</button></div>` : ''}
-          ${r.account_id && !r.account_suspended ? `<div class="actions"><button class="btn danger" data-suspend>Suspend ${r.target_type === 'review' || r.target_type === 'photo' ? 'the author' : 'this person'}</button></div>` : ''}
+          ${r.account_id && !r.account_suspended ? `<div class="actions"><button class="btn danger" data-suspend>Suspend ${r.target_type === 'review' || r.target_type === 'photo' || r.target_type === 'comment' ? 'the author' : 'this person'}</button></div>` : ''}
         </div>`).join('');
       list.querySelectorAll('[data-act]').forEach((b) => b.onclick = () => decideReport(b));
       list.querySelectorAll('[data-suspend]').forEach((b) => b.onclick = () => suspend(b, loadReports));
@@ -1190,7 +1210,7 @@
     }[act];
     const who = {
       hide: type === 'place' ? 'Everyone who reported it gets a message saying it was removed.'
-        : 'Everyone who reported it gets a message, and so does ' + (type === 'review' || type === 'photo' ? 'the author' : 'this person') + ', with the reason and support@gracioapp.com for appeals.',
+        : 'Everyone who reported it gets a message, and so does ' + (type === 'review' || type === 'photo' || type === 'comment' ? 'the author' : 'this person') + ', with the reason and support@gracioapp.com for appeals.',
       keep: 'Everyone who reported it gets a message saying you took action.',
       dismiss: 'Everyone who reported it gets a message saying it doesn\'t break the rules. The author isn\'t told.',
       unhide: type === 'review' || type === 'photo' ? 'The author gets a message saying it\'s visible again.' : '',
@@ -1201,7 +1221,8 @@
     card.querySelectorAll('button').forEach((b) => b.disabled = true);
     try {
       if (act === 'unhide') {
-        if (type === 'photo') await rpc('admin_set_photo_status', { p_photo_id: id, p_status: 'approved' });
+        if (type === 'comment') await rpc('admin_decide_comment', { p_comment_id: id, p_decision: 'show', p_note: '' });
+        else if (type === 'photo') await rpc('admin_set_photo_status', { p_photo_id: id, p_status: 'approved' });
         else await rpc(type === 'review' ? 'admin_set_review_status' : 'admin_set_place_status',
           type === 'review' ? { p_review_id: id, p_status: 'visible' } : { p_place_id: id, p_status: 'active' });
         toast('Visible again');
@@ -1250,6 +1271,65 @@
       commentsCursor = rows.length ? rows[rows.length - 1].created_at : commentsCursor;
       $('moreComments').classList.toggle('hidden', rows.length < 25);
     } catch (e) { list.innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
+  }
+
+  // ---------- comments under reviews (Jan 1 2027) ----------
+  const TALK_EMPTY = { waiting: 'No comments waiting.', all: 'No comments yet.', hidden: 'No hidden comments.', declined: 'No comments that weren\'t posted.' };
+  let talkCursor = null;
+  async function refreshTalkBadge() {
+    const badge = $('talkBadge');
+    try {
+      const n = await rpc('admin_review_comments_waiting');
+      badge.textContent = String(n);
+      badge.classList.toggle('hidden', !n);
+    } catch { badge.classList.add('hidden'); } // before the Jan 1 2027 database update
+  }
+  async function loadTalk(reset) {
+    const list = $('talkList'), filter = $('talkFilter').value;
+    if (reset) { talkCursor = null; list.innerHTML = '<div class="empty">Loading…</div>'; refreshTalkBadge(); }
+    try {
+      const rows = await rpc('admin_review_comments', { p_filter: filter, p_limit: filter === 'waiting' ? 100 : 25, p_before: talkCursor });
+      if (reset) list.innerHTML = '';
+      if (reset && !rows.length) { list.innerHTML = `<div class="empty">${TALK_EMPTY[filter]}</div>`; hide('moreTalk'); return; }
+      list.insertAdjacentHTML('beforeend', rows.map((r) => `
+        <div class="card" data-comment="${esc(r.id)}" data-account="${esc(r.author_id)}">
+          <div class="row">
+            <span class="title">${esc(r.author_name)}</span>
+            ${r.is_reply ? '<span class="pill">Reply</span>' : ''}
+            ${r.status === 'pending' ? `<span class="pill warn">${r.held_for === 'reports' ? 'Hidden after three reports' : 'Waiting'}</span>` : ''}
+            ${r.status === 'hidden' ? '<span class="pill bad">Hidden</span>' : ''}
+            ${r.status === 'declined' ? '<span class="pill bad">Not posted</span>' : ''}
+            ${r.open_reports ? `<span class="pill warn">${r.open_reports} open report${r.open_reports === 1 ? '' : 's'}</span>` : ''}
+            ${r.author_suspended ? '<span class="pill bad">Suspended</span>' : ''}
+          </div>
+          <div class="meta">Under ${esc(r.review_author)}'s review of ${esc(r.place_name)} · ${when(r.created_at)}${r.edited_at ? ' · edited' : ''} · ${r.score} vote${Math.abs(r.score) === 1 ? '' : 's'}</div>
+          <div class="comment">${esc(r.body)}</div>
+          ${(r.flags || []).length ? `<div class="meta">The automatic check: ${esc(r.flags.join(', '))}</div>` : ''}
+          ${r.note ? `<div class="meta">${esc(r.note)}</div>` : ''}
+          <div class="actions">
+            ${r.status !== 'visible' ? '<button class="btn primary" data-talk="show">Show it</button>' : ''}
+            ${r.status === 'pending' && r.held_for !== 'reports' ? '<button class="btn danger" data-talk="decline">Don\'t post it</button>' : ''}
+            ${r.status === 'visible' || (r.status === 'pending' && r.held_for === 'reports') ? '<button class="btn danger" data-talk="hide">Hide it</button>' : ''}
+            ${r.author_suspended ? '' : '<button class="btn" data-suspend>Suspend author</button>'}
+          </div>
+        </div>`).join(''));
+      list.querySelectorAll('[data-talk]:not([data-bound])').forEach((b) => { b.dataset.bound = '1'; b.onclick = () => decideTalk(b); });
+      list.querySelectorAll('[data-suspend]:not([data-bound])').forEach((b) => { b.dataset.bound = '1'; b.onclick = () => suspend(b, () => loadTalk(true)); });
+      talkCursor = rows.length ? rows[rows.length - 1].created_at : talkCursor;
+      $('moreTalk').classList.toggle('hidden', filter === 'waiting' || rows.length < 25); // waiting: oldest first, the first 100
+    } catch (e) { list.innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
+  }
+  async function decideTalk(btn) {
+    const card = btn.closest('.card'), act = btn.dataset.talk;
+    const ask = { show: 'Show this comment to everyone?', hide: 'Hide this comment? Its writer gets a message.', decline: 'Not post this comment? Its writer gets a message.' }[act];
+    if (!confirm(ask)) return;
+    const note = act === 'show' ? '' : (prompt('Optional note for the log:', '') || '');
+    card.querySelectorAll('button').forEach((b) => b.disabled = true);
+    try {
+      await rpc('admin_decide_comment', { p_comment_id: card.dataset.comment, p_decision: act, p_note: note });
+      toast({ show: 'It is up', hide: 'Hidden', decline: 'Not posted' }[act]);
+      loadTalk(true); refreshReportBadge();
+    } catch (e) { toast(e.message); card.querySelectorAll('button').forEach((b) => b.disabled = false); }
   }
 
   // ---------- declined reviews ----------
@@ -3098,7 +3178,7 @@
     account_suspensions: 'a suspension', user_roles: 'a role', reports: 'a report', profile_photos: 'a profile picture', business_claims: 'a business claim',
     business_members: 'a business owner', business_replies: 'a business reply', place_edits: 'business details', checkins: 'a check-in',
     checkin_blocks: 'a receipt pause', feedback: 'feedback', blocked_words: 'a masked word', search_synonyms: 'a search synonym',
-    username_words: 'a word not allowed in usernames',
+    username_words: 'a word not allowed in usernames', review_comments: 'a comment',
     profiles: 'an account', app_switches: 'a switch', app_release: 'the app update settings', game_settings: 'the games\' speed',
     auto_checks: 'the automatic checks\' settings',
   };
