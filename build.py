@@ -30,7 +30,9 @@ SITE = 'https://gracioapp.com'
 # The mascot artwork (Abel's final version; recolored Nov 22, 2026 to muted teal with a champagne bow tie, same as the app).
 BUTLER = ('<picture><source srcset="/assets/mascot.webp" type="image/webp">'
           '<img src="/assets/mascot.png" width="566" height="834" alt="Gracio\'s mascot, a teal butler with a bow tie holding a card marked G"></picture>')
-NAV = [('/', 'Home'), ('/#how', 'How it works'), ('/support.html', 'Support'), ('/privacy.html', 'Privacy')]
+NAV = [('/#app', 'The app'), ('/#scale', 'The scale'), ('/#rules', 'Our rules'), ('/support.html', 'Support')]
+# The home page's own styles (Jan 2 2027, Abel's pick C); the other pages never load them.
+HOME_CSS_VERSION = hashlib.sha1((ROOT / 'assets/home.css').read_bytes()).hexdigest()[:8]
 
 
 # Pages people share by link show a short burgundy banner in Messages: the bow tie, the name and the mascot peeking up (Abel, Dec 31
@@ -59,8 +61,8 @@ def head(title, desc, path, robots=None):
 {f'<meta property="og:image" content="{SITE}/assets/share-burgundy.png">' + chr(10) + '<meta property="og:image:width" content="1200">' + chr(10) + '<meta property="og:image:height" content="506">' + chr(10) if banner else ''}<meta name="theme-color" content="#FFFFFF">
 <link rel="preload" href="/assets/fonts/cormorant-sc-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css?v={CSS_VERSION}">
-</head>
-<body>
+{f'<link rel="stylesheet" href="/assets/home.css?v={HOME_CSS_VERSION}">' + chr(10) if path == '/' else ''}</head>
+{'<body class="page-home">' if path == '/' else '<body>'}
 '''
 
 
@@ -86,7 +88,7 @@ FOOT = '''<footer><div class="wrap">
     <a class="brand" href="/" aria-label="Gracio home"><img src="/assets/mark.png?v={MARK_VERSION}" alt=""><span>Gracio</span></a>
     <p>Service, scored. An independent app made in Bergen County, New Jersey.</p>
   </div>
-  <nav aria-label="Gracio"><h2>Gracio</h2><a href="/">Home</a><a href="/#how">How it works</a><a href="/support.html">Support</a></nav>
+  <nav aria-label="Gracio"><h2>Gracio</h2><a href="/">Home</a><a href="/#app">The app</a><a href="/#scale">The scale</a><a href="/support.html">Support</a></nav>
   <nav aria-label="Business"><h2>Business</h2><a href="/business/">Claim your business</a><a href="/business/">Reply to reviews</a></nav>
   <nav aria-label="Legal"><h2>Legal</h2><a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms of use</a><a href="/open-source.html">Open-source software</a></nav>
   <nav aria-label="Follow"><h2>Follow</h2><a href="https://www.instagram.com/gracioapp">Instagram</a><a href="https://www.tiktok.com/@gracioapp">TikTok</a></nav>

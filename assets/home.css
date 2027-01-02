@@ -1,0 +1,124 @@
+/* The home page (src/index.html): "Out and about", Abel's pick C, Jan 2 2027. Colors, type and spacing come from site.css.
+   The page is one step wider than the others (1152 of content), its header and footer with it, so every edge lines up. */
+html { scroll-behavior: smooth; scroll-padding-top: 68px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.page-home { background: var(--surface); }
+.page-home .wrap { max-width: 1232px; }
+
+.out { overflow-x: clip; }
+.out h1, .out h2, .out h3 { font-family: var(--serif); font-weight: 600; line-height: 1.05; margin: 0; text-wrap: balance; }
+.out h1 { font-size: clamp(48px, 6.4vw, 84px); }
+.out h2 { font-size: clamp(36px, 5vw, 56px); }
+.out h3 { font-size: 28px; }
+.out p { margin: 0; text-wrap: pretty; }
+.out img { display: block; max-width: 100%; height: auto; }
+.out ul, .out ol { list-style: none; margin: 0; padding: 0; }
+.out figure { margin: 0; }
+.out .defs { position: absolute; width: 0; height: 0; }
+.tie { display: block; width: 40px; height: 20px; fill: var(--plum); }
+
+.btns { display: flex; flex-wrap: wrap; gap: var(--space-snug); margin-top: var(--space-loose); }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: var(--size-control); padding: 0 var(--space-loose); border-radius: 999px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.btn.plum { background: var(--plum); color: var(--on-plum); }
+.btn.line { box-shadow: inset 0 0 0 1.5px var(--plum); color: var(--ink); }
+.btn:hover { opacity: 0.92; text-decoration: none; }
+
+/* A phone with a real app screen in it. */
+.ph { width: 100%; max-width: 300px; padding: 8px; border-radius: 48px; background: #0E0509; box-shadow: inset 0 0 0 2px #4B3A42, 0 32px 64px -16px rgba(18, 4, 10, 0.55); }
+.scr { border-radius: 40px; overflow: hidden; color: var(--ink); }
+.scr.feed { background: #E8F3EF; } .scr.post { background: #8B908E; } .scr.white { background: #FFFFFF; } .scr.night { background: #150711; color: #FFFFFF; }
+.bar { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 var(--space-loose); font-size: 14px; }
+.bar i { width: 84px; height: 24px; border-radius: 12px; background: #0E0509; }
+.bar .bat { width: 24px; height: 12px; border-radius: 4px; background: currentColor; }
+
+/* The first screen: 12 rows of 48 with 16 between, two columns of photos. */
+.hero .wrap { display: grid; grid-template-columns: 5fr 7fr; gap: var(--space-air); align-items: center; padding-top: var(--space-section); padding-bottom: 80px; }
+.hero .wrap > div { min-width: 0; }
+.hero .lead { margin-top: var(--space-loose); font-size: var(--text-title); line-height: var(--lh-title); }
+.hero .soon { margin-top: var(--space-loose); font-size: var(--text-meta); line-height: var(--lh-meta); color: var(--ink-soft); }
+.wall { display: grid; grid-template-columns: 7fr 5fr; grid-template-rows: repeat(12, 48px); gap: var(--space-base); }
+.wall > img { width: 100%; height: 100%; object-fit: cover; border-radius: 24px; min-height: 0; }
+.p1 { grid-area: 1 / 1 / 9 / 2; } .p2 { grid-area: 1 / 2 / 6 / 3; } .p3 { grid-area: 6 / 2 / 13 / 3; }
+.rev { grid-area: 9 / 1 / 13 / 2; display: flex; flex-direction: column; justify-content: center; gap: var(--space-snug); padding: var(--space-loose); border-radius: 24px; background: var(--teal-soft); }
+.who { display: flex; align-items: center; gap: var(--space-snug); }
+.who span { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #2F7F7B; color: #FFFFFF; font-weight: 700; font-size: 15px; }
+.sc { display: flex; align-items: center; gap: var(--space-tight); }
+.sc b { font-size: var(--text-title); }
+
+/* The app. */
+.social { background: var(--teal); color: #FFFFFF; overflow: hidden; }
+.social .wrap { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-air); align-items: center; }
+.social .say { padding: var(--space-band) 0; }
+.social .say > p { margin-top: var(--space-base); font-size: var(--text-title); line-height: var(--lh-title); }
+.social ul { margin-top: var(--space-loose); }
+.social li { padding: var(--space-snug) 0; border-top: 1px solid rgba(255, 255, 255, 0.3); }
+.social .first { align-self: end; margin: 80px auto -120px; }
+.social .second { align-self: start; margin: -64px auto var(--space-air); }
+
+/* The scale. */
+.strip { padding: var(--space-band) 0; }
+.strip ol { margin-top: var(--space-alt40); display: grid; grid-template-columns: repeat(5, 1fr); border-radius: 24px; overflow: hidden; }
+.strip li { display: flex; flex-direction: column; gap: var(--space-tight); padding: 96px var(--space-loose) var(--space-loose); }
+.strip .ties { display: flex; gap: var(--space-half); }
+.strip .tie { width: 28px; height: 14px; }
+.s1 { background: #EFE3E1; } .s2 { background: #EBE6F1; } .s3 { background: #F1E7D2; } .s4 { background: #CFE3DC; } .s5 { background: var(--plum); color: var(--on-plum); }
+.s5 .tie { fill: var(--gold); }
+
+/* More than a review. */
+.bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--space-base); padding-bottom: var(--space-band); }
+.bento h2 { grid-column: 1 / -1; margin-bottom: var(--space-loose); }
+.bento > div { display: flex; flex-direction: column; min-width: 0; padding: var(--space-section); border-radius: 24px; overflow: hidden; }
+.bento p { margin-top: var(--space-tight); }
+.bento .third { grid-column: span 2; height: 624px; }
+.bento .half { grid-column: span 3; min-height: 200px; justify-content: flex-end; }
+.bento .ph { flex: none; margin: var(--space-section) auto 0; }
+.bento .crop { flex: none; width: calc(100% + 64px); max-width: none; margin: auto -32px -32px; border-radius: 24px 24px 0 0; }
+.sand { background: #F1E7D2; } .mint { background: var(--teal-soft); } .dark { background: var(--plum); color: var(--on-plum); } .stone { background: var(--ice); } .rose { background: #EFE3E1; }
+.bento .samples { grid-column: 1 / -1; font-size: var(--text-meta); line-height: var(--lh-meta); color: var(--ink-soft); }
+
+/* For businesses. */
+.owners { background: var(--teal-soft); padding: 80px 0; }
+.owners .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-hero); align-items: center; }
+.owners img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 24px; }
+.owners p { margin-top: var(--space-base); font-size: var(--text-title); line-height: var(--lh-title); }
+.owners ul { margin: var(--space-base) 0 var(--space-loose); }
+.owners li { padding: var(--space-snug) 0; border-top: 1px solid #A9C9C0; }
+
+/* Our rules. */
+.rules { background: var(--plum); color: var(--on-plum); overflow: hidden; }
+.rules .wrap { display: grid; grid-template-columns: 1fr 280px; gap: var(--space-air); align-items: end; }
+.rules .say { padding: 80px 0; }
+.rules li { margin-top: var(--space-base); font: 600 clamp(24px, 3vw, 36px)/1.2 var(--serif); }
+.rules .butler { margin-bottom: -32px; }
+
+@media (max-width: 900px) {
+  .hero .wrap { grid-template-columns: 1fr; gap: var(--space-section); padding-bottom: var(--space-hero); }
+  .social .wrap { grid-template-columns: 1fr 1fr; gap: var(--space-loose); }
+  .social .say { grid-column: 1 / -1; padding: var(--space-hero) 0 0; }
+  .social .first, .social .second { align-self: start; margin: var(--space-loose) auto -120px; }
+  .bento .third { grid-column: 1 / -1; height: 480px; }
+  .bento .half { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  html { scroll-padding-top: 60px; }
+  .wall { grid-template-rows: repeat(7, 40px) auto; }
+  .p1 { grid-area: 1 / 1 / 8 / 2; } .p2 { grid-area: 1 / 2 / 4 / 3; } .p3 { grid-area: 4 / 2 / 8 / 3; } .rev { grid-area: 8 / 1 / 9 / 3; }
+  .strip { padding: var(--space-hero) 0; }
+  .strip ol { grid-template-columns: 1fr; }
+  .strip li { padding-top: var(--space-loose); }
+  .bento { padding-bottom: var(--space-hero); }
+  .bento > div { padding: var(--space-loose); }
+  .bento .third.mint { height: auto; }
+  .bento .crop { width: calc(100% + 48px); margin: var(--space-loose) -24px -24px; }
+  .bento .half { min-height: 0; }
+  .owners { padding: var(--space-hero) 0; }
+  .owners .wrap, .rules .wrap { grid-template-columns: 1fr; gap: var(--space-section); }
+  .rules .say { padding: var(--space-hero) 0 0; }
+  .rules .butler { width: 200px; margin: 0 auto -24px; }
+}
+@media (max-width: 600px) {
+  .social .ph { padding: 6px; border-radius: 32px; }
+  .social .scr { border-radius: 26px; }
+  .social .bar { height: 28px; padding: 0 var(--space-snug); font-size: 12px; }
+  .social .bar i { width: 52px; height: 16px; }
+}
