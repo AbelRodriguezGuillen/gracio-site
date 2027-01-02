@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://afjoucvqxxtwfpbpweph.supabase.co; connect-src https://afjoucvqxxtwfpbpweph.supabase.co; base-uri 'none'; form-action 'none'">
 <title>Get Gracio · Gracio</title>
-<meta name="description" content="Gracio is coming soon to the App Store.">
+<meta name="description" content="Get Gracio for iPhone and Android.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="canonical" href="https://gracioapp.com/get.html">
 <link rel="icon" href="/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:title" content="Get Gracio · Gracio">
-<meta property="og:description" content="Gracio is coming soon to the App Store.">
+<meta property="og:description" content="Get Gracio for iPhone and Android.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://gracioapp.com/get.html">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="preload" href="/assets/fonts/cormorant-sc-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=d98c598c">
+<link rel="stylesheet" href="/assets/site.css?v=0932a012">
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -30,14 +30,24 @@
 <script src="/assets/menu.js?v=b8f7ded8" defer></script>
 <main class="wrap doc shared">
 <h1>Get Gracio</h1>
-<p class="date">For iPhone</p>
+<p class="date">Free for iPhone and Android</p>
 
-<div class="box">
-  <p>Gracio is coming soon to the App Store, starting in New Jersey and Manhattan.</p>
-  <p>Gracio rates places on how they treat people: five bow ties, from Rude to Gracious.</p>
-  <p><a href="/">Learn more about Gracio</a></p>
+<div class="box" id="at-ios" hidden>
+  <p><strong>iPhone</strong></p>
+  <p>Gracio is in testing, so it installs through TestFlight, Apple’s app for apps not in the App Store yet.</p>
+  <p><a class="button" id="get-ios" href="#">Get it on TestFlight</a></p>
 </div>
+<div class="box" id="at-android" hidden>
+  <p><strong>Android</strong></p>
+  <p>Gracio isn’t on Google Play yet. This downloads the app, and your phone asks before it installs it.</p>
+  <p><a class="button" id="get-android" href="#">Download for Android</a></p>
+</div>
+<p id="none">Gracio is coming soon to the App Store and Google Play, starting in New Jersey and Manhattan.</p>
+<p>Came from a link someone sent you? Once Gracio is installed, tap it again and it opens in the app.</p>
+<p><a href="/">Learn more about Gracio</a></p>
 </main>
+<script src="/assets/share.js?v=54419e0a"></script>
+<script src="/assets/get.js?v=f3bad26e"></script>
 <footer><div class="wrap">
   <div class="foot-brand">
     <a class="brand" href="/" aria-label="Gracio home"><img src="/assets/mark.png?v=96aa188d" alt=""><span>Gracio</span></a>

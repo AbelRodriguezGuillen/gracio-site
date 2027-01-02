@@ -2,14 +2,16 @@
 <!-- description: A collection of places shared from Gracio. -->
 <!-- robots: noindex, nofollow -->
 <main class="wrap doc shared">
+<img class="cover" id="cover" alt="" hidden>
 <h1 id="name">A shared collection</h1>
 <p class="date" id="meta" aria-live="polite">Opening the collection…</p>
 
 <ul class="places" id="places" hidden></ul>
-
-<div class="box" id="about">
-  <p>Shared from <strong>Gracio</strong>, the app that rates places on how they treat people. Coming soon to the App Store in New Jersey and Manhattan.</p>
-  <p id="open" hidden>Have Gracio? <a id="openLink" href="#">Open this collection in the app</a>.</p>
-</div>
+{{card:See it on a map, and make your own, in Gracio.}}
+<dialog class="people" id="people" aria-labelledby="peopleTitle">
+  <div class="people-top"><h2 id="peopleTitle">Collaborators</h2><button type="button" id="peopleClose">Close</button></div>
+  <ul id="peopleList"></ul>
+</dialog>
 </main>
+<script src="/assets/share.js?v={{js:share}}"></script>
 <script src="/assets/c.js?v={{js:c}}"></script>

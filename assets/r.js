@@ -52,7 +52,7 @@
     if (ORDER_NAMES[e.order_type]) { $('order').textContent = ORDER_NAMES[e.order_type]; $('order').hidden = false; }
     if (e.comment) { $('comment').textContent = e.comment; $('comment').hidden = false; }
     // An app from before this link opens the business and leaves the rest of the address alone.
-    $('openLink').href = 'gracio://place/' + p.id + '?review=' + id;
+    window.Gracio.card('', 'gracio://place/' + p.id + '?review=' + id);
     $('placeLink').href = '/p.html#' + p.id;
     $('body').hidden = false;
 

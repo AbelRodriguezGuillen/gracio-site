@@ -6,7 +6,8 @@
         "components": [
           { "/": "/r.html", "#": "?*", "comment": "A shared review" },
           { "/": "/p.html", "#": "?*", "comment": "A shared business" },
-          { "/": "/c.html", "#": "?*", "comment": "A shared collection or an invite to one" }
+          { "/": "/c.html", "#": "?*", "comment": "A shared collection or an invite to one" },
+          { "/": "/u.html", "#": "?*", "comment": "A shared profile" }
         ]
       }
     ]

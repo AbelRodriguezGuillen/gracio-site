@@ -64,7 +64,7 @@
     document.title = p.name + ' · Gracio';
     $('name').textContent = p.name;
     $('meta').textContent = [p.kind || KINDS[p.category] || '', p.address ? p.address + (p.town ? ', ' + p.town : '') : p.town || ''].filter(Boolean).join(' · ');
-    $('openLink').href = 'gracio://place/' + p.id;
+    window.Gracio.card('', 'gracio://place/' + p.id);
     if (typeof p.lat === 'number' && typeof p.lng === 'number' && !(p.lat === 0 && p.lng === 0)) {
       $('directions').href = 'https://maps.apple.com/?daddr=' + p.lat + ',' + p.lng + '&q=' + encodeURIComponent(p.name);
       $('directions').hidden = false;

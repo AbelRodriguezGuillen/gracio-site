@@ -38,7 +38,7 @@ HOME_CSS_VERSION = hashlib.sha1((ROOT / 'assets/home.css').read_bytes()).hexdige
 # Pages people share by link show a short burgundy banner in Messages: the bow tie, the name and the mascot peeking up (Abel, Dec 31
 # 2026, pick 3: "should be burgundy"). Before it, a cream one; the page's big mascot filled the bubble, then a 140 px icon was too small (Apple's note TN3156:
 # a picture under 150 pixels wide is ignored or shown as an icon). A changed picture needs a new file name: previews are kept.
-SHARE_BANNER = {'/', '/r.html', '/404.html'}
+SHARE_BANNER = {'/', '/r.html', '/c.html', '/p.html', '/u.html', '/404.html'}
 
 
 def head(title, desc, path, robots=None):
@@ -101,6 +101,23 @@ FOOT = '''<footer><div class="wrap">
 </html>
 '''.replace('{MARK_VERSION}', MARK_VERSION)
 
+# For someone who opened a friend's link without Gracio (Jan 2 2027, Abel's pick A4). Filled in by assets/share.js, which
+# also points every [data-get] at TestFlight or the Android app.
+BANNER = '''<aside class="get-banner" aria-label="Get the app"><div class="wrap">
+  <img src="/apple-touch-icon.png" alt="" width="44" height="44">
+  <p><strong>Gracio</strong><span>Free for iPhone and Android</span></p>
+  <a class="button" href="/get.html" data-get>Get</a>
+</div></aside>
+'''
+CARD = '''<section class="get-card" id="card" aria-label="Get Gracio" hidden>
+  <div id="cardIn">
+    <p id="cardLine">{line}</p>
+    <a class="button" id="getCard" href="/get.html" data-get>Get Gracio</a>
+    <p class="after" id="after" hidden>Once it’s installed, come back and tap this link again.</p>
+    <a class="quiet" id="openLink" href="#">I have it. Open the app</a>
+  </div>
+</section>'''
+
 for src in sorted((ROOT / 'src').glob('*.html')):
     text = src.read_text()
     title = re.search(r'<!-- title: (.*?) -->', text).group(1)
@@ -109,7 +126,10 @@ for src in sorted((ROOT / 'src').glob('*.html')):
     body = re.sub(r'<!-- (title|description|robots): .*? -->\n?', '', text).replace('{{butler}}', BUTLER)
     body = re.sub(r'\{\{js:(\w+)\}\}', lambda m: js_version(m.group(1)), body)
     path = '/' if src.name == 'index.html' else f'/{src.name}'
-    (ROOT / src.name).write_text(head(title, desc, path, robots and robots.group(1)) + top(path) + body + FOOT)
+    # A page opened from a shared link ({{card:what the app adds}}): the banner over everything, and the card at the foot.
+    shared = '{{card:' in body
+    body = re.sub(r'\{\{card:(.*?)\}\}', lambda m: CARD.replace('{line}', m.group(1)), body)
+    (ROOT / src.name).write_text(head(title, desc, path, robots and robots.group(1)) + (BANNER if shared else '') + top(path) + body + FOOT)
     print('built', src.name)
 
 

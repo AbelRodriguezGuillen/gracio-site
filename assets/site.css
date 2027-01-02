@@ -131,6 +131,63 @@ footer .foot-small p { margin: 0; }
 .shared .places li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--card-radius); padding: var(--space-base); display: grid; gap: 2px; }
 .shared .places span { color: var(--ink-soft); font-size: var(--text-meta); line-height: var(--lh-meta); }
 
+.shared .cover { display: block; width: 100%; height: 220px; object-fit: cover; border-radius: var(--card-radius); margin-bottom: var(--space-loose); }
+.shared .places .place-top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-base); }
+.shared .places .place-name { font: 600 var(--text-title)/var(--lh-title) var(--serif); color: var(--ink); text-decoration: none; }
+.shared .places .place-score { font: 600 var(--text-title)/var(--lh-title) var(--serif); }
+.shared .ties { display: inline-flex; gap: 4px; align-items: center; }
+.shared .places .ties { margin: var(--space-half) 0; }
+.shared .places .place-photos { display: flex; gap: var(--space-tight); margin-top: var(--space-tight); overflow-x: auto; }
+.shared .places .place-photos img { flex: none; width: 112px; height: 112px; object-fit: cover; border-radius: var(--tile-radius); background: var(--line); }
+.shared .places .place-by { display: flex; align-items: center; gap: var(--space-tight); margin-top: var(--space-tight); }
+
+/* A person's circle: their first letters, their picture over them on a profile. */
+.shared span.face { position: relative; flex: none; display: grid; place-items: center; border-radius: 50%; overflow: hidden; color: #FFFFFF; font-weight: 700; }
+.shared .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.shared span.face-24 { width: 24px; height: 24px; font-size: 10px; line-height: 24px; }
+.shared span.face-40 { width: 40px; height: 40px; font-size: 14px; line-height: 40px; }
+.shared span.face-56 { width: 56px; height: 56px; font-size: 20px; line-height: 56px; }
+.shared span.face-72 { width: 72px; height: 72px; font-size: 28px; line-height: 72px; }
+
+/* A profile (u.html). */
+.person-top { display: flex; justify-content: center; margin-bottom: var(--space-base); min-height: 72px; }
+.shared .person-name { text-align: center; }
+.person-photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-tight); margin-bottom: var(--space-loose); }
+.person-photos img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--tile-radius); background: var(--line); }
+
+/* Opened from a link without Gracio (Jan 2 2027): a banner over the page, and a card that stays at the foot of the screen. */
+.get-banner { background: var(--surface); border-bottom: 1px solid var(--line); padding: var(--space-snug) 0; }
+@media (max-width: 760px) { .get-banner + .top { display: none; } } /* one Gracio on a phone; the footer has every link */
+.get-banner .wrap { display: flex; align-items: center; gap: var(--space-snug); }
+.get-banner img { flex: none; border-radius: 10px; }
+.get-banner p { flex: 1; margin: 0; }
+.get-banner strong, .get-banner span { display: block; }
+.get-banner span { color: var(--ink-soft); font-size: var(--text-meta); line-height: var(--lh-meta); }
+.get-card {
+  position: sticky; bottom: 0; z-index: 2; margin: var(--space-loose) calc(-1 * var(--space-loose)) 0; padding: var(--space-base) var(--space-loose); padding-bottom: max(var(--space-base), env(safe-area-inset-bottom));
+  background: var(--surface); border-radius: 24px 24px 0 0; box-shadow: 0 -4px 24px rgba(42, 26, 46, 0.14); text-align: center;
+}
+.shared:has(.get-card:not([hidden])) { padding-bottom: 0; }
+.get-card > div { max-width: 480px; margin: 0 auto; display: grid; justify-items: center; }
+.get-card p { margin: 0; }
+.get-card .card-title { font: 600 var(--text-heading)/var(--lh-heading) var(--serif); margin: var(--space-base) 0 var(--space-half); }
+.get-card #cardLine { color: var(--ink-soft); }
+.get-card a.button { justify-self: stretch; margin-top: var(--space-base); }
+.get-card .after { margin-top: var(--space-snug); font-size: var(--text-meta); line-height: var(--lh-meta); }
+.get-card .quiet { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-base); border: 0; background: none; color: var(--ink); font: 600 var(--text-meta)/var(--lh-meta) var(--sans); text-decoration: underline; cursor: pointer; }
+.spots { display: flex; justify-content: center; gap: var(--space-loose); }
+.spots > div { width: 72px; display: grid; justify-items: center; gap: var(--space-tight); font-size: var(--text-meta); line-height: var(--lh-meta); }
+.spots .seat { width: 56px; height: 56px; box-sizing: border-box; display: grid; place-items: center; border: 1.5px dashed var(--plum); border-radius: 50%; color: var(--plum); font-size: 24px; line-height: 1; }
+.people { width: min(480px, calc(100% - 32px)); box-sizing: border-box; border: 0; border-radius: 24px; padding: var(--space-loose); color: var(--ink); background: var(--surface); }
+.people::backdrop { background: rgba(21, 7, 17, 0.5); }
+.people .people-top { display: flex; align-items: center; justify-content: space-between; }
+.shared .people h2 { margin: 0; font-size: var(--text-heading); line-height: var(--lh-heading); }
+.people button { min-height: 44px; border: 0; background: none; color: var(--plum); font: 700 var(--text-body)/var(--lh-body) var(--sans); cursor: pointer; }
+.shared .people ul { list-style: none; margin: var(--space-base) 0 0; padding: 0; display: grid; gap: var(--space-base); }
+.shared .people li { display: flex; align-items: center; gap: var(--space-snug); margin: 0; }
+.people li div strong, .people li div span { display: block; }
+.people li div span { color: var(--ink-soft); font-size: var(--text-meta); line-height: var(--lh-meta); }
+
 /* The "Open in Gracio" button on open.html (links in emails). */
 a.button {
   display: inline-block; padding: var(--space-snug) var(--space-loose); border-radius: 999px; min-height: 44px; box-sizing: border-box;
